@@ -6,7 +6,8 @@ import 'package:pos/core/database/providers/product_catagory_provider.dart';
 import 'package:pos/core/database/providers/product_prices_provider.dart';
 import 'package:pos/core/database/repositories/product_repository.dart';
 import 'package:pos/features/orders/providers/new_order_provider.dart';
-import 'package:pos/features/products/models/product_prices_model.dart';
+import 'package:pos/features/products/models/product_prices_model.dart'
+    hide ProductPrice;
 
 // Provider hanya:
 //
@@ -61,7 +62,7 @@ class ProductNotifier extends AsyncNotifier<List<Product>> {
         .saveOrUpdateProductPrices(
           productId: productId,
           product: product,
-          prices: [],
+          prices: prices,
         );
   }
 

@@ -1,20 +1,68 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos/core/database/app_database.dart';
 import 'package:pos/core/database/providers/product_catagory_provider.dart';
+import 'package:pos/core/database/providers/product_prices_provider.dart';
 import 'package:pos/core/database/providers/product_provider.dart';
+import 'package:pos/core/database/tables/order_type.dart';
 import 'package:pos/features/orders/providers/category_provider.dart';
 
 final _productName = StateProvider<String>((ref) => '');
 final _productPricesProvider = StateProvider<Map<int, int>>((ref) => {});
 final _category = StateProvider<String>((ref) => '');
-final _basePrice = StateProvider<int>((ref) => 0);
+final productPriceControllerProvider =
+    Provider.family<TextEditingController, int>((ref, orderTypeId) {
+      return TextEditingController();
+    });
 
-class ProductInputPage extends ConsumerWidget {
-  const ProductInputPage({super.key});
+class ProductInputPage extends ConsumerStatefulWidget {
+  final Product? product;
+
+  const ProductInputPage({super.key, this.product});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProductInputPage> createState() => _ProductInputPageState();
+}
+
+class _ProductInputPageState extends ConsumerState<ProductInputPage> {
+  final _nameController = TextEditingController();
+
+  final _descriptionController = TextEditingController();
+
+  final Map<int, TextEditingController> _priceControllers = {};
+
+  int? selectedCategoryId;
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.product != null) {
+      _nameController.text = widget.product!.name;
+      _descriptionController.text = widget.product!.description;
+      selectedCategoryId = widget.product!.categoryId;
+    }
+
+    final catagory = ref.watch(productCategoryProvider);
+
+    final orderTypes = ref.watch(orderTypeProvider);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+
+    for (final controller in _priceControllers.values) {
+      controller.dispose();
+    }
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Add New Product')),
       body: SingleChildScrollView(
@@ -22,25 +70,66 @@ class ProductInputPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ProductNameField(),
+            // ProductNameField(product: product),
             const SizedBox(height: 16),
 
-            ProductPriceSection(),
+            // ProductPriceSection(product: product),
+            _buildPriceField(widget.product!),
             const SizedBox(height: 16),
 
             CategorySection(),
             const SizedBox(height: 32),
 
-            SaveButton(),
+            SaveButton(save: _save()),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildPriceField(Product product) {
+    _priceControllers.putIfAbsent(product.id, () => TextEditingController());
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextField(
+        controller: _priceControllers[product.id],
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(
+          labelText: product.name,
+          prefixIcon: const Icon(Icons.monetization_on),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    final Map<int, int> prices = {};
+
+    for (final item in _priceControllers.entries) {
+      prices[item.key] = int.tryParse(item.value.text) ?? 0;
+    }
+
+    await ref
+        .read(productProvider.notifier)
+        .saveNewProduct(
+          widget.product?.id,
+
+          _nameController.text,
+
+          selectedCategoryId!,
+
+          prices.values.first,
+
+          prices,
+        );
+  }
 }
 
 class SaveButton extends ConsumerWidget {
-  const SaveButton({super.key});
+  // final Product product;
+  final Future save;
+  const SaveButton({super.key, required this.save});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -64,13 +153,15 @@ class SaveButton extends ConsumerWidget {
             if (productName.isNotEmpty &&
                 prices.isNotEmpty &&
                 ref.watch(selectedCategoryIdProvider) > 0) {
-              showConfirmDialog(
-                context,
-                ref,
-                productName,
-                prices,
-                ref.watch(_category),
-              );
+              save;
+              // _save();
+              // showConfirmDialog(
+              //   context,
+              //   ref,
+              //   product,
+              //   prices,
+              //   ref.watch(_category),
+              // );
             } else {
               ScaffoldMessenger.of(
                 context,
@@ -87,15 +178,46 @@ class SaveButton extends ConsumerWidget {
   }
 }
 
+class ProductInputPages extends ConsumerWidget {
+  final Product? product;
+  const ProductInputPages({super.key, required this.product});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add New Product')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ProductNameField(product: product),
+            const SizedBox(height: 16),
+
+            ProductPriceSection(product: product),
+            const SizedBox(height: 16),
+
+            CategorySection(),
+            const SizedBox(height: 32),
+
+            // SaveButton(product: product),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class ProductNameField extends ConsumerWidget {
-  const ProductNameField({super.key});
+  final Product? product;
+  const ProductNameField({super.key, required this.product});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return TextField(
       onChanged: (value) => {ref.read(_productName.notifier).state = value},
       decoration: InputDecoration(
-        hintText: 'Product Name',
+        hintText: product != null ? product?.name : 'Product Name',
         prefixIcon: const Icon(Icons.shopping_cart_rounded),
         filled: true,
         fillColor: Colors.white,
@@ -115,7 +237,7 @@ class CategorySection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedId = ref.watch(selectedCategoryIdProvider);
     final catagory = ref.watch(productCategoryProvider);
-
+    final orderTypes = ref.watch(orderTypeProvider);
     return catagory.when(
       data: (catagories) {
         return SizedBox(
@@ -164,12 +286,18 @@ class CategorySection extends ConsumerWidget {
 }
 
 class ProductPriceSection extends ConsumerWidget {
-  const ProductPriceSection({super.key});
+  final Product? product;
+  const ProductPriceSection({super.key, required this.product});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orderTypes = ref.watch(orderTypeProvider);
     final prices = ref.watch(_productPricesProvider);
+    if (product != null) {
+      final oldPrices = ref
+          .watch(productPriceRepositoryProvider)
+          .getByProduct(product!.id);
+    }
 
     return Column(
       children: orderTypes.map((type) {
@@ -202,55 +330,10 @@ class ProductPriceSection extends ConsumerWidget {
   }
 }
 
-// class ProductPriceSection extends ConsumerWidget {
-//   const ProductPriceSection({super.key});
-
-//   @override
-//   Widget build(BuildContext context, WidgetRef ref) {
-//     final orderTypes = ref.watch(orderTypeProvider);
-
-//     return ListView.builder(
-//       itemCount: orderTypes.length,
-//       itemBuilder: (_, index) {
-//         return Expanded(
-//           flex: 0,
-//           child: Padding(
-//             padding: const EdgeInsets.only(bottom: 40, top: 10),
-//             child: TextField(
-//               onChanged: (value) => {
-//                 if (value.isNotEmpty)
-//                   ref.read(_productPrice.notifier).state = int.parse(value),
-//               },
-//               keyboardType: TextInputType.number,
-//               decoration: InputDecoration(
-//                 hintText: 'Price',
-//                 prefixIcon: const Icon(Icons.monetization_on),
-//                 filled: true,
-//                 fillColor: Colors.white,
-//                 border: OutlineInputBorder(
-//                   borderRadius: BorderRadius.circular(20),
-//                   borderSide: BorderSide.none,
-//                 ),
-//               ),
-//             ),
-//           ),
-//         );
-//         // final type = orderTypes[index];
-
-//         // return TextFormField(
-//         //   controller: controllers[type.id],
-//         //   decoration: InputDecoration(labelText: type.name),
-//         //   keyboardType: TextInputType.number,
-//         // );
-//       },
-//     );
-//   }
-// }
-
 Future<bool> showConfirmDialog(
   BuildContext context,
   WidgetRef ref,
-  String productName,
+  Product product,
   Map<int, int> prices,
   String category,
 ) async {
@@ -265,7 +348,7 @@ Future<bool> showConfirmDialog(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Produk : $productName'),
+                Text('Produk : ${product.name}'),
                 Text('Kategori : $category'),
                 const SizedBox(height: 10),
 
@@ -293,15 +376,15 @@ Future<bool> showConfirmDialog(
                 onPressed: () async {
                   HapticFeedback.mediumImpact();
 
-                  // await ref
-                  //     .read(productProvider.notifier)
-                  //     .saveNewProduct(
-                  //       0,
-                  //       productName,
-                  //       ref.watch(selectedCategoryIdProvider),
-                  //       prices.entries.first.value,
-                  //       prices,
-                  //     );
+                  await ref
+                      .read(productProvider.notifier)
+                      .saveNewProduct(
+                        product.id,
+                        product.name,
+                        ref.watch(selectedCategoryIdProvider),
+                        prices.entries.first.value,
+                        prices,
+                      );
                   Navigator.of(context).pop(false);
                 },
               ),

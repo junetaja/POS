@@ -28,9 +28,9 @@ class ProductRepository {
   Future<void> saveOrUpdateProductPrices({
     int? productId,
     required ProductsCompanion product,
-    required List<ProductPrice> prices,
+    required Map<int, int> prices,
   }) async {
-    productId = await db.transaction(() async {
+    await db.transaction(() async {
       late final int id;
 
       if (productId == null) {
@@ -38,16 +38,9 @@ class ProductRepository {
       } else {
         id = productId;
 
-        await (db.update(db.products)..where((tbl) => tbl.id.equals(id))).write(
-          product,
-          // ProductsCompanion(
-          //   name: Value(product.name),
-          //   categoryId: Value(product.categoryId),
-          //   description: Value(product.description),
-          //   price: Value(product.price),
-          //   costPrice: Value(product.costPrice),
-          // ),
-        );
+        await (db.update(
+          db.products,
+        )..where((tbl) => tbl.id.equals(id))).write(product);
       }
 
       await (db.delete(
@@ -57,11 +50,11 @@ class ProductRepository {
       await db.batch((batch) {
         batch.insertAll(
           db.productPrices,
-          prices.map((item) {
+          prices.entries.map((item) {
             return ProductPricesCompanion.insert(
               productId: id,
-              orderTypeId: item.orderTypeId,
-              price: item.price,
+              orderTypeId: item.key,
+              price: item.value,
             );
           }).toList(),
         );

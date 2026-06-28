@@ -205,7 +205,8 @@ class MenuSelection extends ConsumerWidget {
                         : Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const ProductInputPage(),
+                              builder: (_) =>
+                                  ProductInputPage(product: product),
                             ),
                           );
                   },
