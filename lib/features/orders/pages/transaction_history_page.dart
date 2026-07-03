@@ -366,7 +366,7 @@ class ConfirmationUpdateOrder extends ConsumerWidget {
                     context,
                     MaterialPageRoute(
                       builder: (_) =>
-                          // TransactionDetailPage(receiptData: receiptData),
+                          //  (receiptData: receiptData),
                           ReceiptPage(receiptData: receiptData),
                     ),
                   );

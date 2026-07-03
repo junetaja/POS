@@ -34,10 +34,11 @@ class ProductRepository {
       late final int id;
 
       if (productId == null) {
+        print("==== NEW PRODUCT ====");
         id = await db.into(db.products).insert(product);
       } else {
         id = productId;
-
+        print("==== UPDATE $id ====");
         await (db.update(
           db.products,
         )..where((tbl) => tbl.id.equals(id))).write(product);
@@ -46,6 +47,8 @@ class ProductRepository {
       await (db.delete(
         db.productPrices,
       )..where((tbl) => tbl.productId.equals(id))).go();
+
+      print("==== $id TERSIMPAN ====");
 
       await db.batch((batch) {
         batch.insertAll(
@@ -58,13 +61,13 @@ class ProductRepository {
             );
           }).toList(),
         );
+        print("==== HARGANYA MASUK ====");
       });
       return id;
     });
   }
 
   Future<void> deleteProduct(int productId) async {
-    // await (db.delete(db.products)..where((i) => i.id.equals(productId))).go();
     try {
       final deletedRows = await (db.delete(
         db.products,
@@ -77,7 +80,6 @@ class ProductRepository {
       }
     } catch (e) {
       print("Error saat menghapus produk: $e");
-      // Di sini Anda akan melihat error seperti: "FOREIGN KEY constraint failed"
     }
   }
 

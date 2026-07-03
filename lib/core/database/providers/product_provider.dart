@@ -22,21 +22,26 @@ final productRepositoryProvider = Provider<ProductRepository>((ref) {
   return ProductRepository(ref.read(databaseProvider));
 });
 
-final productProvider = AsyncNotifierProvider<ProductNotifier, List<Product>>(
-  ProductNotifier.new,
-);
+final productProvider =
+    AsyncNotifierProvider<ProductNotifier, List<ProductWithPrice>>(
+      ProductNotifier.new,
+    );
 
-class ProductNotifier extends AsyncNotifier<List<Product>> {
+class ProductNotifier extends AsyncNotifier<List<ProductWithPrice>> {
   @override
-  Future<List<Product>> build() async {
-    return ref.read(productRepositoryProvider).getAllProducts();
+  Future<List<ProductWithPrice>> build() async {
+    return ref
+        .read(productPriceRepositoryProvider)
+        .getProductsByOrderType(ref.watch(newOrderProvider).id);
   }
 
   Future<void> refreshData() async {
     state = const AsyncLoading();
 
     state = AsyncData(
-      await ref.read(productRepositoryProvider).getAllProducts(),
+      await ref
+          .read(productPriceRepositoryProvider)
+          .getProductsByOrderType(ref.watch(newOrderProvider).id),
     );
   }
 
@@ -64,79 +69,65 @@ class ProductNotifier extends AsyncNotifier<List<Product>> {
           product: product,
           prices: prices,
         );
+    state = await AsyncValue.guard(
+      () => ref
+          .read(productPriceRepositoryProvider)
+          .getProductsByOrderType(ref.watch(newOrderProvider).id),
+    );
   }
 
   Future<void> deleteProduct(int productId) async {
     await ref.read(productRepositoryProvider).deleteProduct(productId);
     state = await AsyncValue.guard(
-      () => ref.read(productRepositoryProvider).getAllProducts(),
+      () => ref
+          .read(productPriceRepositoryProvider)
+          .getProductsByOrderType(ref.watch(newOrderProvider).id),
     );
+  }
+
+  Future<void> refresh() async {
+    final orderType = ref.watch(newOrderProvider);
+    print("orderType");
+    print(orderType);
+    final searchKeyword = ref.watch(searchProvider).toLowerCase();
+    print("searchKeyword");
+    print(searchKeyword);
+    final selectedCategoryId = ref.watch(selectedCategoryIdProvider);
+    print("selectedCategoryId");
+    print(selectedCategoryId);
+
+    final products = await ref
+        .read(productPriceRepositoryProvider)
+        .getProductsByOrderType(orderType.id);
+
+    products.where((item) {
+      final matchesCategory =
+          selectedCategoryId == 0 ||
+          item.product.categoryId == selectedCategoryId;
+
+      final matchesSearch = item.product.name.toLowerCase().contains(
+        searchKeyword,
+      );
+
+      return matchesCategory && matchesSearch;
+    }).toList();
   }
 }
 
 final searchProvider = StateProvider<String>((ref) => "");
 
-final searchProductProvider = Provider<AsyncValue<List<Product>>>((ref) {
+final searchProductProvider = Provider<AsyncValue<List<ProductWithPrice>>>((
+  ref,
+) {
   final searchKeyword = ref.watch(searchProvider).toLowerCase();
   final productAsync = ref.watch(productProvider);
 
   return productAsync.whenData((productList) {
     return productList.where((p) {
-      return p.name.toLowerCase().contains(searchKeyword);
+      return p.product.name.toLowerCase().contains(searchKeyword);
     }).toList();
   });
 });
-
-// final finalProductProvider = Provider<List<Product>>((ref) {
-//   final searchKeyword = ref.watch(searchProvider).toLowerCase();
-//   final productAsync = ref.watch(productProvider);
-//   final selectedCategoryId = ref.watch(selectedCategoryIdProvider);
-//   final orderTypeId = ref.watch(newOrderProvider);
-
-//   return productAsync.maybeWhen(
-//     data: (allProducts) {
-//       allProducts.map((item) async {
-//         final price = await ref
-//             .read(productPriceRepositoryProvider)
-//             .getSellingPrice(productId: item.id, orderTypeId: orderTypeId.id);
-
-//         print(
-//           'MAPPING => ${item.name}'
-//           ' - '
-//           '$price on ${orderTypeId.id}',
-//         );
-//         return Product(
-//           id: item.id,
-//           name: item.name,
-//           categoryId: item.categoryId,
-//           description: item.description,
-//           price: price.toDouble(),
-//           costPrice: item.costPrice,
-//           isActive: item.isActive,
-//           stock: item.stock,
-//           createdAt: item.createdAt,
-//         );
-//       }).toList();
-
-//       return allProducts.where((product) {
-//         // A. Cocokkan Kategori (Jika 0 / 'All Menu', auto true)
-//         final matchesCategory =
-//             (selectedCategoryId == 0) ||
-//             (product.categoryId ==
-//                 selectedCategoryId); // Sesuaikan nama field di model Product Anda
-
-//         // B. Cocokkan Search Keyword
-//         final matchesSearch = product.name.toLowerCase().contains(
-//           searchKeyword,
-//         );
-
-//         print('SEARCHING..');
-//         return matchesCategory && matchesSearch;
-//       }).toList();
-//     },
-//     orElse: () => [],
-//   );
-// });
 
 final finalProductProvider = FutureProvider<List<ProductWithPrice>>((
   ref,
