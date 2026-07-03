@@ -15,7 +15,7 @@ class DashboardFilterWidget extends ConsumerWidget {
       children: DashboardFilter.values.map((filter) {
         return ChoiceChip(
           color: WidgetStateProperty.all(Colors.white),
-          backgroundColor: Colors.amber,
+          // backgroundColor: Colors.amber,
           // selectedColor: const Color(0xFFFF7A00),
           checkmarkColor: const Color(0xFFFF7A00),
           shadowColor: const Color(0xFFFF7A00),
