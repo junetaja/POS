@@ -1,51 +1,267 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:pos/core/database/app_database.dart';
 import 'package:pos/core/database/providers/product_catagory_provider.dart';
+import 'package:pos/core/database/providers/product_prices_provider.dart';
 import 'package:pos/core/database/providers/product_provider.dart';
+import 'package:pos/features/orders/models/category_item.dart';
 import 'package:pos/features/orders/providers/category_provider.dart';
 
-final _productName = StateProvider<String>((ref) => '');
-final _productPricesProvider = StateProvider<Map<int, int>>((ref) => {});
-final _category = StateProvider<String>((ref) => '');
-final _basePrice = StateProvider<int>((ref) => 0);
+final productPriceControllerProvider =
+    Provider.family<TextEditingController, int>((ref, orderTypeId) {
+      return TextEditingController();
+    });
 
-class ProductInputPage extends ConsumerWidget {
-  const ProductInputPage({super.key});
+class ProductInputPage extends ConsumerStatefulWidget {
+  final Product? product;
+
+  const ProductInputPage({super.key, this.product});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProductInputPage> createState() => _ProductInputPageState();
+}
+
+class _ProductInputPageState extends ConsumerState<ProductInputPage> {
+  final _nameController = TextEditingController();
+
+  final _descriptionController = TextEditingController();
+
+  final Map<int, TextEditingController> _priceControllers = {};
+
+  int? selectedCategoryId;
+  String? selectedCategory;
+  bool newProduct = false;
+
+  @override
+  void initState() {
+    super.initState();
+    newProduct = widget.product == null;
+    if (widget.product != null) {
+      _nameController.text = widget.product!.name;
+      _descriptionController.text = widget.product!.description;
+      selectedCategoryId = widget.product!.categoryId;
+      _loadPrices();
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+
+    for (final controller in _priceControllers.values) {
+      controller.dispose();
+    }
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orderTypes = ref.watch(orderTypeProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Add New Product')),
+      appBar: AppBar(
+        title: Text(newProduct ? 'Tambah Produk Baru' : 'Ubah Produk'),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ProductNameField(),
+            _categorySection(),
+
+            _productNameField(),
+
+            Text(
+              "Harga",
+              style: const TextStyle(
+                fontSize: 20,
+                height: 3.3,
+                fontWeight: FontWeight.normal,
+              ),
+            ),
+
+            Column(
+              children: orderTypes.map((type) {
+                _priceControllers.putIfAbsent(
+                  type.id,
+                  () => TextEditingController(),
+                );
+                return _buildPriceField(type);
+              }).toList(),
+            ),
             const SizedBox(height: 16),
 
-            ProductPriceSection(),
-            const SizedBox(height: 16),
-
-            CategorySection(),
-            const SizedBox(height: 32),
-
-            SaveButton(),
+            // const SizedBox(height: 32),
+            _saveButton(_save),
           ],
         ),
       ),
     );
   }
-}
 
-class SaveButton extends ConsumerWidget {
-  const SaveButton({super.key});
+  Widget _productNameField() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      mainAxisSize: MainAxisSize.max,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Produk",
+          style: const TextStyle(
+            fontSize: 20,
+            height: 3.3,
+            fontWeight: FontWeight.normal,
+          ),
+        ),
+        TextField(
+          controller: _nameController,
+          decoration: InputDecoration(
+            hintText: 'Nama Produk ${_nameController.text}',
+            labelText: 'Nama Produk',
+            prefixIcon: const Icon(Icons.shopping_cart_rounded),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(20),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final prices = ref.watch(_productPricesProvider);
-    var productName = ref.watch(_productName);
+  Widget _categorySection() {
+    final catagory = ref.watch(productCategoryProvider);
+    return catagory.when(
+      data: (catagories) {
+        return SizedBox(
+          height: 90,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            mainAxisSize: MainAxisSize.max,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Kategori",
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.normal,
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: EdgeInsets.only(top: 7),
+                  scrollDirection: Axis.horizontal,
+                  shrinkWrap: true,
+                  itemCount: catagories.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final category = catagories[index];
+                    final isSelected = category.id == selectedCategoryId;
+
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          selectedCategoryId = category.id;
+                          selectedCategory = category.name;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? const Color(0xFFFF7A00)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Text(
+                          category.name,
+                          style: TextStyle(
+                            color: isSelected ? Colors.white : Colors.black87,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+      error: (e, _) => Text(e.toString()),
+      loading: () => const CircularProgressIndicator(),
+    );
+  }
+
+  Future<void> _loadPrices() async {
+    final prices = await ref
+        .read(productPriceRepositoryProvider)
+        .getByProduct(widget.product!.id);
+
+    for (final item in prices) {
+      _priceControllers[item.orderTypeId] = TextEditingController(
+        text: item.price.toString(),
+      );
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Widget _buildPriceField(CategoryItem category) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextField(
+        controller: _priceControllers[category.id],
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(
+          hintText: 'Masukan Harga ${category.name}',
+          labelText: category.name,
+          prefixIcon: const Icon(Icons.monetization_on),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(20),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    final Map<int, int> prices = {};
+
+    for (final item in _priceControllers.entries) {
+      prices[item.key] = int.tryParse(item.value.text) ?? 0;
+    }
+
+    await ref
+        .read(productProvider.notifier)
+        .saveNewProduct(
+          widget.product?.id,
+          _nameController.text,
+          selectedCategoryId!,
+          prices.values.first,
+          prices,
+        );
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('BERHASIL')));
+  }
+
+  Widget _saveButton(Future<void> Function() save) {
     return SizedBox(
       width: 200,
       height: 150,
@@ -60,17 +276,13 @@ class SaveButton extends ConsumerWidget {
               borderRadius: BorderRadius.circular(24),
             ),
           ),
-          onPressed: () {
-            if (productName.isNotEmpty &&
-                prices.isNotEmpty &&
-                ref.watch(selectedCategoryIdProvider) > 0) {
-              showConfirmDialog(
-                context,
-                ref,
-                productName,
-                prices,
-                ref.watch(_category),
-              );
+          onPressed: () async {
+            if (_nameController.text.isNotEmpty &&
+                selectedCategoryId != null &&
+                _priceControllers.values.every(
+                  (key) => key.value.text.isNotEmpty,
+                )) {
+              showConfirmDialog(context);
             } else {
               ScaffoldMessenger.of(
                 context,
@@ -85,229 +297,69 @@ class SaveButton extends ConsumerWidget {
       ),
     );
   }
-}
 
-class ProductNameField extends ConsumerWidget {
-  const ProductNameField({super.key});
+  Future<bool> showConfirmDialog(BuildContext context) async {
+    final Map<String, int> prices = {};
+    final orderTypes = ref.watch(orderTypeProvider);
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return TextField(
-      onChanged: (value) => {ref.read(_productName.notifier).state = value},
-      decoration: InputDecoration(
-        hintText: 'Product Name',
-        prefixIcon: const Icon(Icons.shopping_cart_rounded),
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide.none,
-        ),
-      ),
-    );
-  }
-}
+    final controllerEntries = _priceControllers.entries.toList();
 
-class CategorySection extends ConsumerWidget {
-  const CategorySection({super.key});
+    for (int i = 0; i < orderTypes.length; i++) {
+      if (i < controllerEntries.length) {
+        final order = orderTypes[i];
+        final controller = controllerEntries[i].value;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectedId = ref.watch(selectedCategoryIdProvider);
-    final catagory = ref.watch(productCategoryProvider);
+        prices[order.name] = int.tryParse(controller.text) ?? 0;
+      }
+    }
 
-    return catagory.when(
-      data: (catagories) {
-        return SizedBox(
-          height: 54,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            shrinkWrap: true,
-            itemCount: catagories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final category = catagories[index];
-              final isSelected = category.id == selectedId;
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (BuildContext context) {
+            return AlertDialog(
+              backgroundColor: Colors.white,
+              title: const Text('Coba Cek Ulang ya'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('NAMA PRODUK : ${_nameController.text}'),
+                  Text('KATEGORI : $selectedCategory'),
+                  const SizedBox(height: 10),
 
-              return GestureDetector(
-                onTap: () {
-                  ref.read(selectedCategoryIdProvider.notifier).state =
-                      category.id;
-                  ref.read(_category.notifier).state = category.name;
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFFFF7A00) : Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
-                    category.name,
-                    style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.black87,
-                      fontWeight: FontWeight.w600,
+                  ...prices.entries.map(
+                    (e) => Text(
+                      '${e.key.toUpperCase()} : Rp ${NumberFormat.decimalPattern('id').format(e.value)}',
                     ),
                   ),
-                ),
-              );
-            },
-          ),
-        );
-      },
-      error: (e, _) => Text(e.toString()),
-      loading: () => const CircularProgressIndicator(),
-    );
-  }
-}
-
-class ProductPriceSection extends ConsumerWidget {
-  const ProductPriceSection({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final orderTypes = ref.watch(orderTypeProvider);
-    final prices = ref.watch(_productPricesProvider);
-
-    return Column(
-      children: orderTypes.map((type) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: TextField(
-            keyboardType: TextInputType.number,
-            onChanged: (value) {
-              final price = int.tryParse(value) ?? 0;
-
-              ref.read(_productPricesProvider.notifier).state = {
-                ...prices,
-                type.id: price,
-              };
-            },
-            decoration: InputDecoration(
-              hintText: 'Masukan Harga ${type.name}',
-              prefixIcon: const Icon(Icons.monetization_on),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20),
-                borderSide: BorderSide.none,
+                ],
               ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-// class ProductPriceSection extends ConsumerWidget {
-//   const ProductPriceSection({super.key});
-
-//   @override
-//   Widget build(BuildContext context, WidgetRef ref) {
-//     final orderTypes = ref.watch(orderTypeProvider);
-
-//     return ListView.builder(
-//       itemCount: orderTypes.length,
-//       itemBuilder: (_, index) {
-//         return Expanded(
-//           flex: 0,
-//           child: Padding(
-//             padding: const EdgeInsets.only(bottom: 40, top: 10),
-//             child: TextField(
-//               onChanged: (value) => {
-//                 if (value.isNotEmpty)
-//                   ref.read(_productPrice.notifier).state = int.parse(value),
-//               },
-//               keyboardType: TextInputType.number,
-//               decoration: InputDecoration(
-//                 hintText: 'Price',
-//                 prefixIcon: const Icon(Icons.monetization_on),
-//                 filled: true,
-//                 fillColor: Colors.white,
-//                 border: OutlineInputBorder(
-//                   borderRadius: BorderRadius.circular(20),
-//                   borderSide: BorderSide.none,
-//                 ),
-//               ),
-//             ),
-//           ),
-//         );
-//         // final type = orderTypes[index];
-
-//         // return TextFormField(
-//         //   controller: controllers[type.id],
-//         //   decoration: InputDecoration(labelText: type.name),
-//         //   keyboardType: TextInputType.number,
-//         // );
-//       },
-//     );
-//   }
-// }
-
-Future<bool> showConfirmDialog(
-  BuildContext context,
-  WidgetRef ref,
-  String productName,
-  Map<int, int> prices,
-  String category,
-) async {
-  return await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            backgroundColor: Colors.white,
-            title: const Text('Coba Cek Ulang ya'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Produk : $productName'),
-                Text('Kategori : $category'),
-                const SizedBox(height: 10),
-
-                ...prices.entries.map(
-                  (e) => Text('Order Type ${e.key} : Rp ${e.value}'),
+              actions: <Widget>[
+                TextButton(
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: Colors.black),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).pop(false);
+                  },
+                ),
+                TextButton(
+                  child: const Text(
+                    'Confirm',
+                    style: TextStyle(color: Color(0xFFFF7A00)),
+                  ),
+                  onPressed: () async {
+                    HapticFeedback.heavyImpact();
+                    _save();
+                    Navigator.of(context).pop(false);
+                  },
                 ),
               ],
-            ),
-            actions: <Widget>[
-              TextButton(
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(color: Colors.black),
-                ),
-                onPressed: () {
-                  // Dismisses dialog and returns false
-                  Navigator.of(context).pop(false);
-                },
-              ),
-              TextButton(
-                child: const Text(
-                  'Confirm',
-                  style: TextStyle(color: Color(0xFFFF7A00)),
-                ),
-                onPressed: () async {
-                  HapticFeedback.mediumImpact();
-
-                  // await ref
-                  //     .read(productProvider.notifier)
-                  //     .saveNewProduct(
-                  //       0,
-                  //       productName,
-                  //       ref.watch(selectedCategoryIdProvider),
-                  //       prices.entries.first.value,
-                  //       prices,
-                  //     );
-                  Navigator.of(context).pop(false);
-                },
-              ),
-            ],
-          );
-        },
-      ) ??
-      false;
+            );
+          },
+        ) ??
+        false;
+  }
 }

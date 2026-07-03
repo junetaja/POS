@@ -104,7 +104,7 @@ class ReceiptDataService {
       ),
     ]);
     bytes += generator.row([
-      PosColumn(text: 'CASH', width: 6),
+      PosColumn(text: paymentMethod.toUpperCase(), width: 6),
       PosColumn(
         text: 'Rp ${NumberFormat.decimalPattern('id').format(cash)}',
         width: 6,

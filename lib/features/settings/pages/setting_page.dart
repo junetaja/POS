@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos/core/database/providers/product_catagory_provider.dart';
 import 'package:pos/features/dashboard/pages/dashboard_stats.dart';
 import 'package:pos/features/ingredients/pages/ingredient_page.dart';
 import 'package:pos/features/settings/pages/bluetooth_setting.dart';
@@ -163,6 +164,7 @@ class MenuSelection extends ConsumerWidget {
                 color: Colors.white,
                 child: InkWell(
                   onTap: () {
+                    ref.read(selectedCategoryIdProvider.notifier).state = 0;
                     HapticFeedback.mediumImpact();
                     Navigator.pop(sheetContext);
                     Navigator.push(

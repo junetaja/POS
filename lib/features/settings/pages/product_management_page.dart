@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:pos/core/database/app_database.dart';
-import 'package:pos/core/database/providers/order_provider.dart';
+import 'package:pos/core/database/providers/product_catagory_provider.dart';
 import 'package:pos/core/database/providers/product_provider.dart';
-import 'package:pos/features/products/models/product_prices_model.dart';
+import 'package:pos/features/orders/providers/new_order_provider.dart';
 import 'package:pos/features/settings/pages/product_input_page.dart';
 
 class ProductManagementPage extends ConsumerWidget {
@@ -21,80 +22,183 @@ class ProductManagementPage extends ConsumerWidget {
       _ => Icons.help_outline,
     };
     final productItem = ref.watch(finalProductProvider);
-    List<ProductWithPrice> product = [];
-    productItem.when(
-      data: (List<ProductWithPrice> data) {
-        product = data;
-      },
-      error: (Object error, StackTrace stackTrace) {},
-      loading: () {},
-    );
-    return Scaffold(
-      appBar: AppBar(title: const Text('Product Management')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final crossAxisCount = constraints.maxWidth > 1200
-                ? 5
-                : constraints.maxWidth > 800
-                ? 4
-                : 2;
+    final selectedCategoryId = ref.watch(selectedCategoryIdProvider);
 
-            return GridView.builder(
-              itemCount: product.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: 20,
-                mainAxisSpacing: 20,
-                childAspectRatio: 1.2,
-              ),
-              itemBuilder: (context, index) {
-                final item = product[index];
+    Future<void> pullRefresh() async {
+      ref.read(productProvider.notifier).refresh();
+    }
 
-                return Card(
-                  color: Colors.white,
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-
-                      showModalBottomSheet(
-                        context: context,
-                        isDismissible: true,
-                        enableDrag: true,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (BuildContext sheetContext) => MenuSelection(
-                          sheetContext: sheetContext,
-                          product: item.product,
-                        ),
-                      );
-                    },
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          getIconMethod(item.product.categoryId),
-                          size: 30,
-                          color: Color(0xFFFF7A00),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          item.product.name,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          'Rp ${NumberFormat.decimalPattern('id').format(item.sellingPrice)}',
-                        ),
-                      ],
+    Widget categorySection() {
+      final catagory = ref.watch(productCategoryProvider);
+      return catagory.when(
+        data: (catagories) {
+          return SizedBox(
+            height: 110,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              mainAxisSize: MainAxisSize.max,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: 15, bottom: 10, left: 20),
+                  child: Text(
+                    "Kategori",
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.normal,
                     ),
                   ),
-                );
-              },
-            );
-          },
-        ),
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    padding: EdgeInsets.only(top: 7, left: 20),
+                    scrollDirection: Axis.horizontal,
+                    shrinkWrap: true,
+                    itemCount: catagories.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      var category = catagories[index];
+                      var isSelected = category.id == selectedCategoryId;
+
+                      return GestureDetector(
+                        onTap: () {
+                          ref.read(selectedCategoryIdProvider.notifier).state =
+                              category.id;
+                        },
+                        child:
+                            Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 14,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? const Color(0xFFFF7A00)
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: Text(
+                                    category.name,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : Colors.black87,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                )
+                                .animate()
+                                .fadeIn(duration: 400.ms)
+                                .slideY(begin: 0.15),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+        error: (e, _) => Text(e.toString()),
+        loading: () => const CircularProgressIndicator(),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Product Management')),
+      body: productItem.when(
+        data: (product) {
+          return RefreshIndicator(
+            onRefresh: pullRefresh,
+            child: Column(
+              children: [
+                categorySection(),
+                const SizedBox(height: 16),
+
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsetsGeometry.all(20),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final crossAxisCount = constraints.maxWidth > 1200
+                            ? 5
+                            : constraints.maxWidth > 800
+                            ? 4
+                            : 2;
+
+                        return GridView.builder(
+                          itemCount: product.length,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: crossAxisCount,
+                                crossAxisSpacing: 20,
+                                mainAxisSpacing: 20,
+                                childAspectRatio: 1.2,
+                              ),
+                          itemBuilder: (context, index) {
+                            final item = product[index];
+
+                            return Card(
+                                  color: Colors.white,
+                                  child: InkWell(
+                                    onTap: () {
+                                      HapticFeedback.mediumImpact();
+
+                                      showModalBottomSheet(
+                                        context: context,
+                                        isDismissible: true,
+                                        enableDrag: true,
+                                        isScrollControlled: true,
+                                        backgroundColor: Colors.transparent,
+                                        builder: (BuildContext sheetContext) =>
+                                            MenuSelection(
+                                              sheetContext: sheetContext,
+                                              product: item.product,
+                                            ),
+                                      );
+                                    },
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          getIconMethod(
+                                            item.product.categoryId,
+                                          ),
+                                          size: 30,
+                                          color: Color(0xFFFF7A00),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          item.product.name,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Rp ${NumberFormat.decimalPattern('id').format(item.sellingPrice)}',
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                                .animate()
+                                .fadeIn(duration: 400.ms)
+                                .slideY(begin: 0.15);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+        error: (Object error, StackTrace stackTrace) {},
+        loading: () {
+          return null;
+        },
       ),
     );
   }
@@ -205,7 +309,8 @@ class MenuSelection extends ConsumerWidget {
                         : Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const ProductInputPage(),
+                              builder: (_) =>
+                                  ProductInputPage(product: product),
                             ),
                           );
                   },
