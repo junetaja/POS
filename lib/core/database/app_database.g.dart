@@ -4025,6 +4025,11 @@ class $PaymentsTable extends Payments with TableInfo<$PaymentsTable, Payment> {
   late final GeneratedColumn<int> amount = GeneratedColumn<int>(
       'amount', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _cashMeta = const VerificationMeta('cash');
+  @override
+  late final GeneratedColumn<int> cash = GeneratedColumn<int>(
+      'cash', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _paidAtMeta = const VerificationMeta('paidAt');
   @override
   late final GeneratedColumn<DateTime> paidAt = GeneratedColumn<DateTime>(
@@ -4032,7 +4037,7 @@ class $PaymentsTable extends Payments with TableInfo<$PaymentsTable, Payment> {
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, orderId, paymentMethodId, createdBy, discount, amount, paidAt];
+      [id, orderId, paymentMethodId, createdBy, discount, amount, cash, paidAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4078,6 +4083,10 @@ class $PaymentsTable extends Payments with TableInfo<$PaymentsTable, Payment> {
     } else if (isInserting) {
       context.missing(_amountMeta);
     }
+    if (data.containsKey('cash')) {
+      context.handle(
+          _cashMeta, cash.isAcceptableOrUnknown(data['cash']!, _cashMeta));
+    }
     if (data.containsKey('paid_at')) {
       context.handle(_paidAtMeta,
           paidAt.isAcceptableOrUnknown(data['paid_at']!, _paidAtMeta));
@@ -4105,6 +4114,8 @@ class $PaymentsTable extends Payments with TableInfo<$PaymentsTable, Payment> {
           .read(DriftSqlType.int, data['${effectivePrefix}discount'])!,
       amount: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}amount'])!,
+      cash: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}cash']),
       paidAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}paid_at'])!,
     );
@@ -4123,6 +4134,7 @@ class Payment extends DataClass implements Insertable<Payment> {
   final int createdBy;
   final int discount;
   final int amount;
+  final int? cash;
   final DateTime paidAt;
   const Payment(
       {required this.id,
@@ -4131,6 +4143,7 @@ class Payment extends DataClass implements Insertable<Payment> {
       required this.createdBy,
       required this.discount,
       required this.amount,
+      this.cash,
       required this.paidAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4141,6 +4154,9 @@ class Payment extends DataClass implements Insertable<Payment> {
     map['created_by'] = Variable<int>(createdBy);
     map['discount'] = Variable<int>(discount);
     map['amount'] = Variable<int>(amount);
+    if (!nullToAbsent || cash != null) {
+      map['cash'] = Variable<int>(cash);
+    }
     map['paid_at'] = Variable<DateTime>(paidAt);
     return map;
   }
@@ -4153,6 +4169,7 @@ class Payment extends DataClass implements Insertable<Payment> {
       createdBy: Value(createdBy),
       discount: Value(discount),
       amount: Value(amount),
+      cash: cash == null && nullToAbsent ? const Value.absent() : Value(cash),
       paidAt: Value(paidAt),
     );
   }
@@ -4167,6 +4184,7 @@ class Payment extends DataClass implements Insertable<Payment> {
       createdBy: serializer.fromJson<int>(json['createdBy']),
       discount: serializer.fromJson<int>(json['discount']),
       amount: serializer.fromJson<int>(json['amount']),
+      cash: serializer.fromJson<int?>(json['cash']),
       paidAt: serializer.fromJson<DateTime>(json['paidAt']),
     );
   }
@@ -4180,6 +4198,7 @@ class Payment extends DataClass implements Insertable<Payment> {
       'createdBy': serializer.toJson<int>(createdBy),
       'discount': serializer.toJson<int>(discount),
       'amount': serializer.toJson<int>(amount),
+      'cash': serializer.toJson<int?>(cash),
       'paidAt': serializer.toJson<DateTime>(paidAt),
     };
   }
@@ -4191,6 +4210,7 @@ class Payment extends DataClass implements Insertable<Payment> {
           int? createdBy,
           int? discount,
           int? amount,
+          Value<int?> cash = const Value.absent(),
           DateTime? paidAt}) =>
       Payment(
         id: id ?? this.id,
@@ -4199,6 +4219,7 @@ class Payment extends DataClass implements Insertable<Payment> {
         createdBy: createdBy ?? this.createdBy,
         discount: discount ?? this.discount,
         amount: amount ?? this.amount,
+        cash: cash.present ? cash.value : this.cash,
         paidAt: paidAt ?? this.paidAt,
       );
   Payment copyWithCompanion(PaymentsCompanion data) {
@@ -4211,6 +4232,7 @@ class Payment extends DataClass implements Insertable<Payment> {
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       discount: data.discount.present ? data.discount.value : this.discount,
       amount: data.amount.present ? data.amount.value : this.amount,
+      cash: data.cash.present ? data.cash.value : this.cash,
       paidAt: data.paidAt.present ? data.paidAt.value : this.paidAt,
     );
   }
@@ -4224,6 +4246,7 @@ class Payment extends DataClass implements Insertable<Payment> {
           ..write('createdBy: $createdBy, ')
           ..write('discount: $discount, ')
           ..write('amount: $amount, ')
+          ..write('cash: $cash, ')
           ..write('paidAt: $paidAt')
           ..write(')'))
         .toString();
@@ -4231,7 +4254,7 @@ class Payment extends DataClass implements Insertable<Payment> {
 
   @override
   int get hashCode => Object.hash(
-      id, orderId, paymentMethodId, createdBy, discount, amount, paidAt);
+      id, orderId, paymentMethodId, createdBy, discount, amount, cash, paidAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4242,6 +4265,7 @@ class Payment extends DataClass implements Insertable<Payment> {
           other.createdBy == this.createdBy &&
           other.discount == this.discount &&
           other.amount == this.amount &&
+          other.cash == this.cash &&
           other.paidAt == this.paidAt);
 }
 
@@ -4252,6 +4276,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
   final Value<int> createdBy;
   final Value<int> discount;
   final Value<int> amount;
+  final Value<int?> cash;
   final Value<DateTime> paidAt;
   const PaymentsCompanion({
     this.id = const Value.absent(),
@@ -4260,6 +4285,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     this.createdBy = const Value.absent(),
     this.discount = const Value.absent(),
     this.amount = const Value.absent(),
+    this.cash = const Value.absent(),
     this.paidAt = const Value.absent(),
   });
   PaymentsCompanion.insert({
@@ -4269,6 +4295,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     required int createdBy,
     required int discount,
     required int amount,
+    this.cash = const Value.absent(),
     required DateTime paidAt,
   })  : orderId = Value(orderId),
         paymentMethodId = Value(paymentMethodId),
@@ -4283,6 +4310,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     Expression<int>? createdBy,
     Expression<int>? discount,
     Expression<int>? amount,
+    Expression<int>? cash,
     Expression<DateTime>? paidAt,
   }) {
     return RawValuesInsertable({
@@ -4292,6 +4320,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
       if (createdBy != null) 'created_by': createdBy,
       if (discount != null) 'discount': discount,
       if (amount != null) 'amount': amount,
+      if (cash != null) 'cash': cash,
       if (paidAt != null) 'paid_at': paidAt,
     });
   }
@@ -4303,6 +4332,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
       Value<int>? createdBy,
       Value<int>? discount,
       Value<int>? amount,
+      Value<int?>? cash,
       Value<DateTime>? paidAt}) {
     return PaymentsCompanion(
       id: id ?? this.id,
@@ -4311,6 +4341,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
       createdBy: createdBy ?? this.createdBy,
       discount: discount ?? this.discount,
       amount: amount ?? this.amount,
+      cash: cash ?? this.cash,
       paidAt: paidAt ?? this.paidAt,
     );
   }
@@ -4336,6 +4367,9 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     if (amount.present) {
       map['amount'] = Variable<int>(amount.value);
     }
+    if (cash.present) {
+      map['cash'] = Variable<int>(cash.value);
+    }
     if (paidAt.present) {
       map['paid_at'] = Variable<DateTime>(paidAt.value);
     }
@@ -4351,6 +4385,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
           ..write('createdBy: $createdBy, ')
           ..write('discount: $discount, ')
           ..write('amount: $amount, ')
+          ..write('cash: $cash, ')
           ..write('paidAt: $paidAt')
           ..write(')'))
         .toString();
@@ -11862,6 +11897,7 @@ typedef $$PaymentsTableCreateCompanionBuilder = PaymentsCompanion Function({
   required int createdBy,
   required int discount,
   required int amount,
+  Value<int?> cash,
   required DateTime paidAt,
 });
 typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
@@ -11871,6 +11907,7 @@ typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
   Value<int> createdBy,
   Value<int> discount,
   Value<int> amount,
+  Value<int?> cash,
   Value<DateTime> paidAt,
 });
 
@@ -11936,6 +11973,9 @@ class $$PaymentsTableFilterComposer
 
   ColumnFilters<int> get amount => $composableBuilder(
       column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get cash => $composableBuilder(
+      column: $table.cash, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get paidAt => $composableBuilder(
       column: $table.paidAt, builder: (column) => ColumnFilters(column));
@@ -12019,6 +12059,9 @@ class $$PaymentsTableOrderingComposer
   ColumnOrderings<int> get amount => $composableBuilder(
       column: $table.amount, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get cash => $composableBuilder(
+      column: $table.cash, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get paidAt => $composableBuilder(
       column: $table.paidAt, builder: (column) => ColumnOrderings(column));
 
@@ -12100,6 +12143,9 @@ class $$PaymentsTableAnnotationComposer
 
   GeneratedColumn<int> get amount =>
       $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<int> get cash =>
+      $composableBuilder(column: $table.cash, builder: (column) => column);
 
   GeneratedColumn<DateTime> get paidAt =>
       $composableBuilder(column: $table.paidAt, builder: (column) => column);
@@ -12195,6 +12241,7 @@ class $$PaymentsTableTableManager extends RootTableManager<
             Value<int> createdBy = const Value.absent(),
             Value<int> discount = const Value.absent(),
             Value<int> amount = const Value.absent(),
+            Value<int?> cash = const Value.absent(),
             Value<DateTime> paidAt = const Value.absent(),
           }) =>
               PaymentsCompanion(
@@ -12204,6 +12251,7 @@ class $$PaymentsTableTableManager extends RootTableManager<
             createdBy: createdBy,
             discount: discount,
             amount: amount,
+            cash: cash,
             paidAt: paidAt,
           ),
           createCompanionCallback: ({
@@ -12213,6 +12261,7 @@ class $$PaymentsTableTableManager extends RootTableManager<
             required int createdBy,
             required int discount,
             required int amount,
+            Value<int?> cash = const Value.absent(),
             required DateTime paidAt,
           }) =>
               PaymentsCompanion.insert(
@@ -12222,6 +12271,7 @@ class $$PaymentsTableTableManager extends RootTableManager<
             createdBy: createdBy,
             discount: discount,
             amount: amount,
+            cash: cash,
             paidAt: paidAt,
           ),
           withReferenceMapper: (p0) => p0

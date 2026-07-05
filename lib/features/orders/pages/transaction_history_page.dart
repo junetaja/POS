@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:pos/core/database/providers/order_history_provider.dart';
 import 'package:pos/core/database/providers/order_provider.dart';
+import 'package:pos/core/database/providers/payment_method_provider.dart';
+import 'package:pos/core/database/providers/payment_provider.dart';
 import 'package:pos/features/orders/models/order_summary.dart';
 import 'package:pos/features/orders/models/receipt_item.dart';
 import 'package:pos/features/orders/models/transaction_filter.dart';
@@ -70,14 +72,15 @@ class _TransactionList extends ConsumerWidget {
             final trx = items[index];
 
             return Card(
+              color: Colors.white,
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: ListTile(
                 title: Text(trx.invoiceNo),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(trx.orderType),
                     Text(DateFormat('dd/MM/yyyy HH:mm').format(trx.createdAt)),
+                    Text(trx.orderType),
                   ],
                 ),
                 trailing: Column(
@@ -108,6 +111,14 @@ class _TransactionList extends ConsumerWidget {
                       .read(orderRepositoryProvider)
                       .getReceiptData(trx.id);
 
+                  // Navigator.push(
+                  //   context,
+                  //   MaterialPageRoute(
+                  //     builder: (_) =>
+                  //         TransactionDetailPage(receiptData: receiptData),
+                  //   ),
+                  // );
+
                   showModalBottomSheet(
                     context: context,
                     isDismissible: true,
@@ -116,6 +127,7 @@ class _TransactionList extends ConsumerWidget {
                     backgroundColor: Colors.transparent,
                     builder: (BuildContext sheetContext) =>
                         ConfirmationUpdateOrder(
+                          transactionData: trx,
                           receiptData: receiptData,
                           sheetContext: sheetContext,
                         ),
@@ -278,9 +290,11 @@ Future<void> selectDateRange(BuildContext context, WidgetRef ref) async {
 class ConfirmationUpdateOrder extends ConsumerWidget {
   final ReceiptData receiptData;
   final BuildContext sheetContext;
+  final OrderSummary transactionData;
 
   const ConfirmationUpdateOrder({
     super.key,
+    required this.transactionData,
     required this.receiptData,
     required this.sheetContext,
   });
@@ -293,7 +307,10 @@ class ConfirmationUpdateOrder extends ConsumerWidget {
     final isTablet = size.width > 800 && size.width <= 1200;
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.40,
+      // height: MediaQuery.of(context).size.height * 0.6,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.7,
+      ),
       padding: const EdgeInsets.all(24),
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -301,117 +318,219 @@ class ConfirmationUpdateOrder extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          Text(
-            receiptData.invoiceNo,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          Text(
-            'Rp ${NumberFormat.decimalPattern('id').format(receiptData.grandTotal)}',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.normal),
-          ),
-          Text(
-            DateFormat('dd/MM/yyyy HH:mm').format(receiptData.createdAt),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
-          ),
+          _headerButton(context, ref),
+          const SizedBox(height: 35),
+          _title(),
+          const SizedBox(height: 35),
+          Expanded(child: _receiptItems()),
+          const SizedBox(height: 10),
+          const Divider(color: Colors.orange),
+          _summary(),
+
           const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              InkWell(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFF7A00),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    'CANCELLED',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                onTap: () {
-                  HapticFeedback.mediumImpact();
-                  ref.read(expandWidget.notifier).state = !openPIN;
-                },
-              ),
-              const SizedBox(height: 24),
-              InkWell(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color.fromARGB(255, 255, 255, 255),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    'CETAK ULANG',
-                    style: const TextStyle(
-                      color: Color(0xFFFF7A00),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                onTap: () {
-                  HapticFeedback.mediumImpact();
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          //  (receiptData: receiptData),
-                          ReceiptPage(receiptData: receiptData),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          if (openPIN)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsetsGeometry.all(1),
-                child: TextField(
-                  keyboardType: TextInputType.number,
-                  onChanged: (value) async => {
-                    if (value == '12131213')
-                      {
-                        await ref
-                            .read(orderProvider.notifier)
-                            .cancelledOrder(receiptData.invoiceNo),
-                        Navigator.pop(sheetContext),
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              '${receiptData.invoiceNo} berhasil CANCELLED',
-                            ),
-                          ),
-                        ),
-                      },
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Masukkan PIN',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: const Color.fromARGB(255, 218, 218, 218),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
+  }
+
+  Widget _headerButton(BuildContext context, WidgetRef ref) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        FilledButton.icon(
+          style: ButtonStyle(
+            backgroundColor: WidgetStatePropertyAll(Colors.white),
+          ),
+          onPressed: () {
+            HapticFeedback.mediumImpact();
+            showConfirmDialog(context, ref);
+          },
+          icon: const Icon(Icons.cancel_rounded, color: Color(0xFFFF7A00)),
+          label: const Text(
+            'HAPUS',
+            style: TextStyle(
+              color: Color(0xFFFF7A00),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          style: ButtonStyle(
+            backgroundColor: WidgetStatePropertyAll(Color(0xFFFF7A00)),
+          ),
+          onPressed: () {
+            HapticFeedback.mediumImpact();
+            ref.read(cashPaymentProvider.notifier).state =
+                transactionData.amount;
+            ref.read(calculateCashProvider.notifier).state =
+                transactionData.amount - receiptData.grandTotal;
+            ref.read(currentPaymentMethodProvider.notifier).state =
+                transactionData.paymentMethod;
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    //  (receiptData: receiptData),
+                    ReceiptPage(receiptData: receiptData),
+              ),
+            );
+          },
+          icon: const Icon(Icons.print_outlined, color: Colors.white),
+          label: const Text(
+            'CETAK ULANG',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _title() {
+    return Column(
+      children: [
+        Text(
+          receiptData.invoiceNo,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+
+        Text(
+          DateFormat('dd/MM/yyyy HH:mm').format(receiptData.createdAt),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.normal),
+        ),
+
+        Text(
+          transactionData.paymentMethod,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
+      ],
+    );
+  }
+
+  Widget _receiptItems() {
+    return ListView.builder(
+      itemCount: receiptData.items.length,
+      itemBuilder: (_, index) {
+        final item = receiptData.items[index];
+
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text("${item.qty}x ${item.name}"),
+            Text(NumberFormat.decimalPattern("id").format(item.subtotal)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _summary() {
+    int cash = transactionData.amount;
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('TOTAL', style: TextStyle(fontSize: 20)),
+            Text(
+              'Rp ${NumberFormat.decimalPattern('id').format(receiptData.grandTotal)}',
+              style: TextStyle(fontSize: 20),
+            ),
+          ],
+        ),
+        const Divider(color: Colors.orange),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(transactionData.paymentMethod),
+            Text('Rp ${NumberFormat.decimalPattern('id').format(cash)}'),
+          ],
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text("Change"),
+            Text(
+              'Rp ${NumberFormat.decimalPattern('id').format(cash - transactionData.grandTotal)}',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<bool> showConfirmDialog(BuildContext context, WidgetRef ref) async {
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false, // User must tap a button to close
+          builder: (BuildContext context) {
+            return AlertDialog(
+              title: const Text('HAPUS DATA'),
+              content: Container(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.2,
+                ),
+                child: Column(
+                  children: [
+                    const Divider(color: Colors.orange),
+                    Text('No Invoice : ${receiptData.invoiceNo}'),
+                    Text(
+                      'Tanggal : ${DateFormat("dd MMM yyyy hh:mm").format(receiptData.createdAt)}',
+                    ),
+                    Text('Pembayaran : ${transactionData.paymentMethod}'),
+                    Text(
+                      'Jumlah : Rp ${NumberFormat.decimalPattern('id').format(transactionData.grandTotal)}',
+                    ),
+                    Text(
+                      'Bayar : Rp ${NumberFormat.decimalPattern('id').format(transactionData.amount)}',
+                    ),
+                    const Divider(color: Colors.orange),
+                    Spacer(),
+                    Text('Yakin hapus receipt ini, coba cek dulu'),
+                    Spacer(),
+                  ],
+                ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  child: const Text('Cancel'),
+                  onPressed: () {
+                    // Dismisses dialog and returns false
+                    Navigator.of(context).pop(false);
+                  },
+                ),
+                TextButton(
+                  child: const Text('Confirm'),
+                  onPressed: () async {
+                    HapticFeedback.heavyImpact();
+                    await ref
+                        .read(orderProvider.notifier)
+                        .cancelledOrder(receiptData.invoiceNo);
+
+                    final filter = ref.read(transactionFilterProvider);
+
+                    ref.read(transactionFilterProvider.notifier).state = filter
+                        .copyWith(status: "PAID");
+
+                    Navigator.of(context).pop(false);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '${receiptData.invoiceNo} berhasil CANCELLED',
+                        ),
+                      ),
+                    );
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+              ],
+            );
+          },
+        ) ??
+        false;
   }
 }

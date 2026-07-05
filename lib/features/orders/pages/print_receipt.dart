@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:pos/core/database/providers/payment_method_provider.dart';
 import 'package:pos/core/database/providers/payment_provider.dart';
+import 'package:pos/features/orders/models/order_summary.dart';
 import 'package:pos/features/orders/models/receipt_item.dart';
 import 'package:pos/features/orders/pages/order_type.dart';
 import 'package:pos/features/orders/providers/table_provider.dart';
@@ -130,11 +131,10 @@ class ReceiptPage extends ConsumerWidget {
                         .start, // Posisikan di tengah horizontal
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('TOTAL'),
-                      const Text('CASH'),
-                      const Text('CHANGE'),
+                      const Text('TOTAL', style: TextStyle(fontSize: 24)),
                     ],
                   ),
+
                   Column(
                     mainAxisAlignment: MainAxisAlignment
                         .center, // Posisikan di tengah horizontal
@@ -142,7 +142,27 @@ class ReceiptPage extends ConsumerWidget {
                     children: [
                       Text(
                         'Rp ${NumberFormat.decimalPattern('id').format(receiptData.grandTotal)}',
+                        style: TextStyle(fontSize: 24),
                       ),
+                    ],
+                  ),
+                ],
+              ),
+
+              const Divider(),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [const Text('CASH'), const Text('CHANGE')],
+                  ),
+
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
                       Text(
                         'Rp ${NumberFormat.decimalPattern('id').format(ref.watch(cashPaymentProvider))}',
                       ),
@@ -161,180 +181,6 @@ class ReceiptPage extends ConsumerWidget {
                 child: ElevatedButton.icon(
                   onPressed: () async {
                     HapticFeedback.mediumImpact();
-                    // ====================================================
-
-                    // final profile = await CapabilityProfile.load();
-
-                    // final generator = Generator(PaperSize.mm80, profile);
-
-                    // List<int> bytes = [];
-
-                    // bytes += generator.text(
-                    //   'SOTO MBAH POETRI',
-                    //   styles: const PosStyles(
-                    //     bold: true,
-                    //     align: PosAlign.center,
-                    //     height: PosTextSize.size2,
-                    //     width: PosTextSize.size2,
-                    //   ),
-                    // );
-
-                    // bytes += generator.text(
-                    //   'Jl. Pangeran Suryanegara, Pamijahan - Plumbon',
-                    //   styles: const PosStyles(align: PosAlign.center),
-                    // );
-                    // bytes += generator.text(
-                    //   'Info, Layanan, Kritik dan saran',
-                    //   styles: const PosStyles(align: PosAlign.center),
-                    // );
-                    // bytes += generator.text(
-                    //   '0877-9666-2939',
-                    //   styles: const PosStyles(align: PosAlign.center),
-                    // );
-
-                    // bytes += generator.hr();
-
-                    // bytes += generator.row([
-                    //   PosColumn(text: 'Invoice', width: 4),
-                    //   PosColumn(text: receiptData.invoiceNo, width: 8),
-                    // ]);
-
-                    // bytes += generator.row([
-                    //   PosColumn(text: 'Tipe', width: 4),
-                    //   PosColumn(text: receiptData.orderType, width: 8),
-                    // ]);
-
-                    // bytes += generator.row([
-                    //   PosColumn(text: 'Method', width: 4),
-                    //   PosColumn(text: paymentMethod, width: 8),
-                    // ]);
-
-                    // bytes += generator.row([
-                    //   PosColumn(text: 'Date', width: 4),
-                    //   PosColumn(
-                    //     text: DateFormat(
-                    //       'dd/MM/yyyy HH:mm',
-                    //     ).format(receiptData.createdAt),
-                    //     width: 8,
-                    //   ),
-                    // ]);
-
-                    // bytes += generator.hr();
-
-                    // for (final item in receiptData.items) {
-                    //   bytes += generator.text(
-                    //     item.name,
-                    //     styles: const PosStyles(bold: true),
-                    //   );
-
-                    //   bytes += generator.row([
-                    //     PosColumn(
-                    //       text:
-                    //           '${item.qty} x Rp ${NumberFormat.decimalPattern('id').format(item.price)}',
-                    //       width: 6,
-                    //     ),
-                    //     PosColumn(
-                    //       text:
-                    //           'Rp ${NumberFormat.decimalPattern('id').format(item.subtotal)}',
-                    //       width: 6,
-                    //       styles: const PosStyles(align: PosAlign.right),
-                    //     ),
-                    //   ]);
-                    // }
-
-                    // bytes += generator.hr();
-
-                    // // bytes += generator.row([
-                    // //   PosColumn(text: 'Tax', width: 6),
-                    // //   PosColumn(
-                    // //     text: receiptData.tax.toString(),
-                    // //     width: 6,
-                    // //     styles: const PosStyles(align: PosAlign.right),
-                    // //   ),
-                    // // ]);
-
-                    // bytes += generator.row([
-                    //   PosColumn(text: 'TOTAL', width: 6),
-                    //   PosColumn(
-                    //     text:
-                    //         'Rp ${NumberFormat.decimalPattern('id').format(receiptData.grandTotal)}',
-                    //     width: 6,
-                    //     styles: const PosStyles(
-                    //       align: PosAlign.right,
-                    //       bold: true,
-                    //     ),
-                    //   ),
-                    // ]);
-                    // bytes += generator.row([
-                    //   PosColumn(text: 'CASH', width: 6),
-                    //   PosColumn(
-                    //     text:
-                    //         'Rp ${NumberFormat.decimalPattern('id').format(ref.watch(cashPaymentProvider))}',
-                    //     width: 6,
-                    //     styles: const PosStyles(
-                    //       align: PosAlign.right,
-                    //       bold: true,
-                    //     ),
-                    //   ),
-                    // ]);
-                    // bytes += generator.row([
-                    //   PosColumn(text: 'CHANGE', width: 6),
-                    //   PosColumn(
-                    //     text:
-                    //         'Rp ${NumberFormat.decimalPattern('id').format(ref.watch(calculateCashProvider))}',
-                    //     width: 6,
-                    //     styles: const PosStyles(
-                    //       align: PosAlign.right,
-                    //       bold: true,
-                    //     ),
-                    //   ),
-                    // ]);
-
-                    // bytes += generator.hr();
-
-                    // bytes += generator.text(
-                    //   'Terima kasih dan selamat menikmati',
-                    //   styles: const PosStyles(
-                    //     align: PosAlign.center,
-                    //     bold: true,
-                    //   ),
-                    // );
-                    // bytes += generator.text(
-                    //   'Untuk info, layanan, kritik dan saran jangan ragu untuk hubungi kami melalui saluran dibawah ini',
-                    //   styles: const PosStyles(
-                    //     align: PosAlign.center,
-                    //     bold: true,
-                    //   ),
-                    // );
-                    // bytes += generator.hr();
-
-                    // bytes += generator.text(
-                    //   'Instagram : @sotombahpoetri',
-                    //   styles: const PosStyles(
-                    //     align: PosAlign.center,
-                    //     bold: true,
-                    //   ),
-                    // );
-                    // bytes += generator.text(
-                    //   'WhatsApp : 0877-9666-2939',
-                    //   styles: const PosStyles(
-                    //     align: PosAlign.center,
-                    //     bold: true,
-                    //   ),
-                    // );
-
-                    // bytes += generator.feed(3);
-                    // bytes += generator.cut();
-
-                    // final conn = await PrintBluetoothThermal.connectionStatus;
-
-                    // debugPrint('Bluetooth status : $conn');
-
-                    // debugPrint('Start printing...');
-                    // debugPrint('Receipt Items: ${receiptData.items.length}');
-                    // debugPrint('Bytes length: ${bytes.length}');
-
-                    // await PrintBluetoothThermal.writeBytes(bytes);
                     debugPrint('Print command sent');
 
                     await ref

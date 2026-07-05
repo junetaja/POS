@@ -10,5 +10,6 @@ class Payments extends Table {
   IntColumn get createdBy => integer().references(Users, #id)();
   IntColumn get discount => integer()();
   IntColumn get amount => integer()();
+  IntColumn get cash => integer().nullable()();
   DateTimeColumn get paidAt => dateTime()();
 }
