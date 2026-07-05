@@ -78,9 +78,11 @@ class OrderRepository {
     DateTime? endDate,
   }) async {
     final query = db.select(db.orders).join([
-      leftOuterJoin(
-        db.orderType,
-        db.orderType.id.equalsExp(db.orders.orderTypeId),
+      innerJoin(db.orderType, db.orderType.id.equalsExp(db.orders.orderTypeId)),
+      innerJoin(db.payments, db.payments.orderId.equalsExp(db.orders.id)),
+      innerJoin(
+        db.paymentMethods,
+        db.paymentMethods.id.equalsExp(db.payments.paymentMethodId),
       ),
     ]);
 
@@ -107,14 +109,19 @@ class OrderRepository {
     return rows.map((row) {
       final order = row.readTable(db.orders);
       final orderType = row.readTable(db.orderType);
+      final payment = row.readTable(db.payments);
+      final paymentMethod = row.readTable(db.paymentMethods);
 
       return OrderSummary(
         id: order.id,
         invoiceNo: order.invoiceNo,
         orderType: orderType.name,
+        paymentMethod: paymentMethod.name,
         status: order.status,
         grandTotal: order.grandTotal,
+        amount: payment.cash ?? payment.amount,
         createdAt: order.createdAt,
+        paidAt: payment.paidAt,
       );
     }).toList();
   }

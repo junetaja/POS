@@ -1637,6 +1637,7 @@ class QRISPaymentSheet extends ConsumerWidget {
                           .makePaymentNow(
                             paymentMethodId: paymentMethod.id,
                             amount: total,
+                            cash: ref.watch(cashPaymentProvider),
                           );
 
                       // Navigator.pop(context);
@@ -1653,8 +1654,10 @@ class QRISPaymentSheet extends ConsumerWidget {
                         context,
                         MaterialPageRoute(
                           // builder: (_) => const OrderTypePage(),
-                          builder: (_) =>
-                              ReceiptPage(receiptData: printService),
+                          builder: (_) => ReceiptPage(
+                            receiptData: printService,
+                            // cash: ref.watch(cashPaymentProvider),
+                          ),
                           // SelectPrinterPage(receiptData: printService),
                         ),
                       );

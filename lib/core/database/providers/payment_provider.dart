@@ -7,6 +7,7 @@
 // Search Text
 // UI State
 
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pos/core/database/app_database.dart';
 import 'package:pos/core/database/providers/database_provider.dart';
@@ -39,8 +40,11 @@ class PaymentNotifier extends AsyncNotifier<List<Payment>> {
   Future<void> makePaymentNow({
     required int paymentMethodId,
     required int amount,
+    required int cash,
   }) async {
     try {
+      print("AMOUNT");
+      print(amount);
       late final repos = ref.read(paymentRepositoryProvider);
 
       final payment = PaymentsCompanion.insert(
@@ -48,6 +52,7 @@ class PaymentNotifier extends AsyncNotifier<List<Payment>> {
         paymentMethodId: paymentMethodId,
         createdBy: ref.read(userIdProvider),
         discount: 0,
+        cash: Value(cash),
         amount: amount,
         paidAt: DateTime.now(),
       );
