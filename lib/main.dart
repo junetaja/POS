@@ -117,6 +117,7 @@ class _MainPageState extends ConsumerState<MainPage> {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      ref.read(selectedNavProvider.notifier).state = 1;
       ref.invalidate(printerListProvider);
       await ref.read(printerProvider.notifier).autoReconnect();
     });

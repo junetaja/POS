@@ -15,20 +15,23 @@ class PaymentSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.payments),
-        title: Text(title),
-        subtitle: Text('$transactions transaksi'),
-        trailing: Text(
-          NumberFormat.currency(
-            locale: 'id',
-            symbol: 'Rp ',
-            decimalDigits: 0,
-          ).format(amount),
-          style: const TextStyle(fontWeight: FontWeight.bold),
+    return GestureDetector(
+      child: Card(
+        child: ListTile(
+          leading: const Icon(Icons.payments),
+          title: Text(title),
+          subtitle: Text('$transactions transaksi'),
+          trailing: Text(
+            NumberFormat.currency(
+              locale: 'id',
+              symbol: 'Rp ',
+              decimalDigits: 0,
+            ).format(amount),
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
       ),
+      onTap: () {},
     );
   }
 }

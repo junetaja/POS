@@ -37,77 +37,88 @@ class DashboardPage extends ConsumerWidget {
 
     final filter = ref.watch(dashboardFilterProvider);
 
+    Future<void> pullRefresh() async {
+      print("REFRESS");
+      // ref.read(productProvider.notifier).refresh();
+      ref.read(dashboardFilterProvider.notifier).state = DashboardFilter.daily;
+    }
+
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            const DashboardFilterWidget(),
+      body: RefreshIndicator(
+        onRefresh: pullRefresh,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              const DashboardFilterWidget(),
 
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            if (filter == DashboardFilter.custom)
-              _buildCustomRange(context, ref),
+              if (filter == DashboardFilter.custom)
+                _buildCustomRange(context, ref),
 
-            const SizedBox(height: 20),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    Stats(),
+              const SizedBox(height: 20),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Stats(),
 
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                    expandPayment
-                        ? paymentMethodWidget(context, ref)
-                        : const SizedBox(height: 1),
+                      expandPayment
+                          ? paymentMethodWidget(context, ref)
+                          : const SizedBox(height: 1),
 
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                    // chart.when(
-                    //   data: (points) {
-                    //     return SizedBox(
-                    //       height: 200, // Berikan tinggi pasti untuk area Chart
-                    //       child: SalesChartWidget(points: points),
-                    //     );
-                    //   },
-                    //   loading: () => const SizedBox(
-                    //     height:
-                    //         200, // sesuaikan dengan perkiraan tinggi chart Anda
-                    //     child: Center(child: CircularProgressIndicator()),
-                    //   ),
-                    //   error: (e, _) => Text(e.toString()),
-                    // ),
-                    expandTransaction
-                        ? transactionWidget(context, ref)
-                        : const SizedBox(height: 1),
+                      // chart.when(
+                      //   data: (points) {
+                      //     return SizedBox(
+                      //       height: 200, // Berikan tinggi pasti untuk area Chart
+                      //       child: SalesChartWidget(points: points),
+                      //     );
+                      //   },
+                      //   loading: () => const SizedBox(
+                      //     height:
+                      //         200, // sesuaikan dengan perkiraan tinggi chart Anda
+                      //     child: Center(child: CircularProgressIndicator()),
+                      //   ),
+                      //   error: (e, _) => Text(e.toString()),
+                      // ),
+                      expandTransaction
+                          ? transactionWidget(context, ref)
+                          : const SizedBox(height: 1),
 
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                    expandItems
-                        ? topProducts.when(
-                            data: (products) {
-                              return SizedBox(
-                                height:
-                                    400, // Sesuaikan estimasi tinggi list produk terlaris Anda
-                                child: TopProductCard(
-                                  products: products,
-                                  title: 'TOP PRODUCT',
+                      expandItems
+                          ? topProducts.when(
+                              data: (products) {
+                                return SizedBox(
+                                  height:
+                                      400, // Sesuaikan estimasi tinggi list produk terlaris Anda
+                                  child: TopProductCard(
+                                    products: products,
+                                    title: 'TOP PRODUCT',
+                                  ),
+                                );
+                              },
+                              loading: () => const Padding(
+                                padding: EdgeInsets.all(20.0),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
                                 ),
-                              );
-                            },
-                            loading: () => const Padding(
-                              padding: EdgeInsets.all(20.0),
-                              child: Center(child: CircularProgressIndicator()),
-                            ),
-                            error: (e, _) => Text(e.toString()),
-                          )
-                        : const SizedBox(height: 1),
-                  ],
+                              ),
+                              error: (e, _) => Text(e.toString()),
+                            )
+                          : const SizedBox(height: 1),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

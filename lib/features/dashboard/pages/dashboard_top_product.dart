@@ -14,6 +14,7 @@ class TopProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: Colors.white,
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
@@ -43,9 +44,21 @@ class TopProductCard extends StatelessWidget {
                   final item = products[index];
 
                   return ListTile(
-                    leading: CircleAvatar(child: Text('${index + 1}')),
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.orange,
+                      child: Text(
+                        '${index + 1}',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
                     title: Text(item.name),
-                    trailing: Text(item.quantity.toString()),
+                    trailing: Text(
+                      item.quantity.toString(),
+                      style: TextStyle(
+                        color: Colors.orange,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   );
                 },
               ),
