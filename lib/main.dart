@@ -397,7 +397,7 @@ class POSDashboardPage extends ConsumerWidget {
                 if (!isTablet && !isDesktop)
                   if (cartItems.isNotEmpty)
                     Expanded(
-                      flex: extendCurrentOrder ? 25 : 1,
+                      flex: extendCurrentOrder ? 120 : 0,
                       child: OrderPanelMobile(cartItems: cartItems),
                     ),
               ],
@@ -871,7 +871,6 @@ class OrderPanelMobile extends ConsumerWidget {
     final extendCurrentOrder = ref.watch(expandCurrentOrder);
 
     // final _expandCurrentOrder = ref.watch(expandCurrentOrder);
-    // TODO: implement build
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(24),
@@ -887,65 +886,121 @@ class OrderPanelMobile extends ConsumerWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  InkWell(
-                    onTap: () {
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.mediumImpact();
+                          ref.read(expandCurrentOrder.notifier).state =
+                              !extendCurrentOrder;
+                        },
+                        child: (Text(
+                          '${cartItems.fold(0, (sum, item) => sum + item.qty)} items -',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        )),
+                      ),
+
+                      InkWell(
+                        onTap: () {
+                          // Cari index meja berdasarkan TableNumber yang ada di newOrder
+                          var tableIndex = tableProviders.indexWhere(
+                            (table) => table.name == newOrder.tableNumber,
+                          );
+                          Navigator.pop(context);
+
+                          // Jika ditemukan, update status meja menjadi 'Available' dan reset tableNumber di newOrder
+                          ref
+                              .read(tableProvider.notifier)
+                              .updateTableStatus(tableIndex + 1, 'Available');
+                          ref.read(newOrderProvider.notifier).resetOrder();
+                        },
+
+                        child: Container(
+                          margin: EdgeInsets.only(left: 8),
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF7A00),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            newOrder.orderType,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Text(
+                      //   newOrder.tableNumber.isNotEmpty
+                      //       ? newOrder.tableNumber.toString()
+                      //       : newOrder.name,
+                      //   style: const TextStyle(color: Colors.white),
+                      // ),
+                      Text(
+                        'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price).round())}',
+                        style: const TextStyle(color: Color(0xFFFF7A00)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              InkWell(
+                onTap: () {
+                  // // Cari index meja berdasarkan TableNumber yang ada di newOrder
+                  // var tableIndex = tableProviders.indexWhere(
+                  //   (table) => table.name == newOrder.tableNumber,
+                  // );
+                  // Navigator.pop(context);
+
+                  // // Jika ditemukan, update status meja menjadi 'Available' dan reset tableNumber di newOrder
+                  // ref
+                  //     .read(tableProvider.notifier)
+                  //     .updateTableStatus(tableIndex + 1, 'Available');
+                  // ref.read(newOrderProvider.notifier).resetOrder();
+                },
+                child: SizedBox(
+                  height: 60,
+                  width: 60,
+                  child: IconButton.filled(
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        const Color(0xFFFF7A00),
+                      ),
+                    ),
+                    color: Colors.white,
+                    iconSize: 45,
+                    onPressed: () {
                       HapticFeedback.mediumImpact();
                       ref.read(expandCurrentOrder.notifier).state =
                           !extendCurrentOrder;
                     },
-                    child: (Text(
-                      'Detail Order - ${cartItems.fold(0, (sum, item) => sum + item.qty)}',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    )),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    newOrder.tableNumber.isNotEmpty
-                        ? newOrder.tableNumber.toString()
-                        : newOrder.name,
-                    style: const TextStyle(color: Colors.white54),
-                  ),
-                ],
-              ),
-              InkWell(
-                onTap: () {
-                  // Cari index meja berdasarkan TableNumber yang ada di newOrder
-                  var tableIndex = tableProviders.indexWhere(
-                    (table) => table.name == newOrder.tableNumber,
-                  );
-                  Navigator.pop(context);
 
-                  // Jika ditemukan, update status meja menjadi 'Available' dan reset tableNumber di newOrder
-                  ref
-                      .read(tableProvider.notifier)
-                      .updateTableStatus(tableIndex + 1, 'Available');
-                  ref.read(newOrderProvider.notifier).resetOrder();
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFF7A00),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    newOrder.orderType,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                    icon: Icon(
+                      extendCurrentOrder
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.navigate_next_rounded,
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
           if (extendCurrentOrder)
             Expanded(
               child: ListView.separated(
@@ -1036,12 +1091,12 @@ class OrderPanelMobile extends ConsumerWidget {
                 },
               ),
             ),
-          const SizedBox(height: 10),
-          SummaryRow(
-            title: 'Subtotal',
-            value:
-                'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0, (sum, item) => sum + item.price))}',
-          ),
+          // const SizedBox(height: 10),
+          // SummaryRow(
+          //   title: 'Subtotal',
+          //   value:
+          //       'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0, (sum, item) => sum + item.price))}',
+          // ),
           // with TAX
           // const SizedBox(height: 10),
           // SummaryRow(
@@ -1049,53 +1104,56 @@ class OrderPanelMobile extends ConsumerWidget {
           //   value:
           //       'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price * 10 / 100))}',
           // ),
-          const SizedBox(height: 10),
-          const Divider(color: Colors.white24),
-          const SizedBox(height: 10),
-          SummaryRow(
-            title: 'Total',
-            value:
-                // with TAX
-                // 'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price * 1.1).round())}',
-                'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price).round())}',
-            big: true,
-          ).animate().shimmer(duration: 900.ms),
-          const SizedBox(height: 5),
+          // const SizedBox(height: 10),
           !extendCurrentOrder
               ? const SizedBox(height: 1)
-              : SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF7A00),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                    onPressed: () {
-                      if (cartItems.isEmpty) return;
-                      ref.read(expandCurrentOrder.notifier).state = false;
-                      ref.watch(paymentMethodsProvider);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const PaymentSelectionPage(),
-                        ),
-                      );
-                    },
-                    child: const Text(
-                      'BAYAR',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
+              : _buttonNext(context, ref),
         ],
       )).animate().shimmer(duration: extendCurrentOrder ? 700.ms : 100.ms),
+    );
+  }
+
+  Widget _buttonNext(BuildContext context, WidgetRef ref) {
+    return Column(
+      children: [
+        const SizedBox(height: 15),
+        SummaryRow(
+          title: 'Total',
+          value:
+              // with TAX
+              // 'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price * 1.1).round())}',
+              'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price).round())}',
+          big: true,
+        ).animate().shimmer(duration: 900.ms),
+
+        const SizedBox(height: 15),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF7A00),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+            onPressed: () {
+              if (cartItems.isEmpty) return;
+              ref.read(expandCurrentOrder.notifier).state = false;
+              ref.watch(paymentMethodsProvider);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PaymentSelectionPage()),
+              );
+            },
+            child: const Text(
+              'BAYAR',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
