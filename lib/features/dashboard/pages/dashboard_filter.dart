@@ -11,12 +11,14 @@ class DashboardFilterWidget extends ConsumerWidget {
     final selected = ref.watch(dashboardFilterProvider);
 
     return Wrap(
-      spacing: 20,
+      spacing: 10,
       children: DashboardFilter.values.map((filter) {
         return ChoiceChip(
           color: WidgetStateProperty.all(Colors.white),
-          // backgroundColor: Colors.amber,
-          // selectedColor: const Color(0xFFFF7A00),
+          selectedShadowColor: const Color(0xFFFF7A00),
+          backgroundColor: const Color(0xFFFF7A00),
+          selectedColor: const Color(0xFFFF7A00),
+          avatarBorder: Border.all(),
           checkmarkColor: const Color(0xFFFF7A00),
           shadowColor: const Color(0xFFFF7A00),
           label: Text(filter.name),
