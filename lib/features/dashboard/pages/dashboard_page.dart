@@ -5,28 +5,41 @@ import 'package:intl/intl.dart';
 import 'package:pos/core/database/providers/dashboard_date_range_provider.dart';
 import 'package:pos/core/database/providers/dashboard_provider.dart';
 import 'package:pos/core/database/repositories/dashborad_date_range_model.dart';
+import 'package:pos/features/dashboard/pages/dashboard_chart.dart';
 import 'package:pos/features/dashboard/pages/dashboard_filter.dart';
 import 'package:pos/features/dashboard/pages/dashboard_payment_summary.dart';
 import 'package:pos/features/dashboard/pages/dashboard_stats.dart';
 import 'package:pos/features/dashboard/pages/dashboard_top_product.dart';
-import 'package:pos/features/orders/pages/transaction_history_page.dart';
 import 'package:pos/features/reports/models/transaction_report_model.dart';
 import 'package:pos/features/settings/providers/report_data_provider.dart';
 
 final expandSummary = StateProvider<bool>((ref) => false);
 final expandItem = StateProvider<bool>((ref) => false);
 final expandTrans = StateProvider<bool>((ref) => false);
+final expandChart = StateProvider<bool>((ref) => false);
 
 final paidTransaction = StateProvider<int>((ref) => 0);
 final cancelledTransaction = StateProvider<int>((ref) => 0);
 
-class DashboardPage extends ConsumerWidget {
+class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final chart = ref.watch(salesChartProvider);
+  ConsumerState<DashboardPage> createState() => DashboardPageState();
+}
 
+class DashboardPageState extends ConsumerState<DashboardPage> {
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      ref.read(dashboardFilterProvider.notifier).state = DashboardFilter.daily;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final topProducts = ref.watch(topProductsProvider);
 
     final expandPayment = ref.watch(expandSummary);
@@ -35,11 +48,11 @@ class DashboardPage extends ConsumerWidget {
 
     final expandTransaction = ref.watch(expandTrans);
 
+    final expandCharts = ref.watch(expandChart);
+
     final filter = ref.watch(dashboardFilterProvider);
 
     Future<void> pullRefresh() async {
-      print("REFRESS");
-      // ref.read(productProvider.notifier).refresh();
       ref.read(dashboardFilterProvider.notifier).state = DashboardFilter.daily;
     }
 
@@ -52,7 +65,7 @@ class DashboardPage extends ConsumerWidget {
             children: [
               const DashboardFilterWidget(),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 10),
 
               if (filter == DashboardFilter.custom)
                 _buildCustomRange(context, ref),
@@ -66,26 +79,18 @@ class DashboardPage extends ConsumerWidget {
 
                       const SizedBox(height: 24),
 
+                      expandCharts
+                          ? chartWidget(context, ref)
+                          : const SizedBox(height: 1),
+
+                      const SizedBox(height: 24),
+
                       expandPayment
                           ? paymentMethodWidget(context, ref)
                           : const SizedBox(height: 1),
 
                       const SizedBox(height: 24),
 
-                      // chart.when(
-                      //   data: (points) {
-                      //     return SizedBox(
-                      //       height: 200, // Berikan tinggi pasti untuk area Chart
-                      //       child: SalesChartWidget(points: points),
-                      //     );
-                      //   },
-                      //   loading: () => const SizedBox(
-                      //     height:
-                      //         200, // sesuaikan dengan perkiraan tinggi chart Anda
-                      //     child: Center(child: CircularProgressIndicator()),
-                      //   ),
-                      //   error: (e, _) => Text(e.toString()),
-                      // ),
                       expandTransaction
                           ? transactionWidget(context, ref)
                           : const SizedBox(height: 1),
@@ -131,7 +136,7 @@ class Stats extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(statisticsProvider);
-
+    final expandCharts = ref.watch(expandChart);
     final expandTransaction = ref.watch(expandTrans);
     final expandPayment = ref.watch(expandSummary);
     final expandItems = ref.watch(expandItem);
@@ -154,13 +159,16 @@ class Stats extends ConsumerWidget {
                 children: [
                   GestureDetector(
                     onTap: () {
-                      HapticFeedback.mediumImpact();
+                      HapticFeedback.heavyImpact();
                       ref.read(expandSummary.notifier).state = !expandPayment;
                       if (expandItems) {
                         ref.read(expandItem.notifier).state = false;
                       }
                       if (expandTransaction) {
                         ref.read(expandTrans.notifier).state = false;
+                      }
+                      if (expandCharts) {
+                        ref.read(expandChart.notifier).state = false;
                       }
                     },
                     child: DashboardStatisticCard(
@@ -172,6 +180,7 @@ class Stats extends ConsumerWidget {
                   ),
                   GestureDetector(
                     onTap: () {
+                      HapticFeedback.heavyImpact();
                       ref.read(paidTransaction.notifier).state =
                           data.totalOrdersPaid;
                       ref.read(cancelledTransaction.notifier).state =
@@ -182,6 +191,9 @@ class Stats extends ConsumerWidget {
                       }
                       if (expandItems) {
                         ref.read(expandItem.notifier).state = false;
+                      }
+                      if (expandCharts) {
+                        ref.read(expandChart.notifier).state = false;
                       }
                     },
                     child: DashboardStatisticCard(
@@ -194,13 +206,17 @@ class Stats extends ConsumerWidget {
 
                   GestureDetector(
                     onTap: () {
-                      HapticFeedback.mediumImpact();
+                      HapticFeedback.heavyImpact();
+                      if (data.totalItems == 0) return;
                       ref.read(expandItem.notifier).state = !expandItems;
                       if (expandPayment) {
                         ref.read(expandSummary.notifier).state = false;
                       }
                       if (expandTransaction) {
                         ref.read(expandTrans.notifier).state = false;
+                      }
+                      if (expandCharts) {
+                        ref.read(expandChart.notifier).state = false;
                       }
                     },
                     child: DashboardStatisticCard(
@@ -212,8 +228,15 @@ class Stats extends ConsumerWidget {
 
                   GestureDetector(
                     onTap: () {
-                      HapticFeedback.mediumImpact();
-                      ref.read(expandSummary.notifier).state = !expandPayment;
+                      HapticFeedback.heavyImpact();
+                      ref.read(expandChart.notifier).state = !expandCharts;
+
+                      if (expandPayment) {
+                        ref.read(expandSummary.notifier).state = false;
+                      }
+                      if (expandTransaction) {
+                        ref.read(expandTrans.notifier).state = false;
+                      }
                       if (expandItems) {
                         ref.read(expandItem.notifier).state = false;
                       }
@@ -336,15 +359,22 @@ Widget paymentMethodWidget(BuildContext context, WidgetRef ref) {
       ),
 
       Card(
-        color: Colors.green.shade50,
+        color: Colors.white,
         child: ListTile(
           title: const Text(
             'TOTAL PENJUALAN',
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFFF7A00),
+            ),
           ),
           trailing: Text(
             'Rp ${NumberFormat.decimalPattern('id').format(total)}',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFFF7A00),
+            ),
           ),
         ),
       ),
@@ -352,13 +382,16 @@ Widget paymentMethodWidget(BuildContext context, WidgetRef ref) {
       if (hasData)
         InkWell(
           child: Card(
-            color: Colors.white,
+            // color: Colors.white,
+            color: Color(0xFFFF7A00),
             child: ListTile(
               title: const Text(
                 'CETAK LAPORAN INI',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xFFFF7A00),
+                  // color: Color(0xFFFF7A00),
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -432,11 +465,11 @@ Widget transactionWidget(BuildContext context, WidgetRef ref) {
       const SizedBox(height: 12),
 
       Card(
-        color: const Color.fromARGB(255, 171, 230, 176),
+        color: Colors.white,
         child: ListTile(
           title: const Text(
             'TRX SUKSES',
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
           ),
           trailing: Text(
             paidTrx.toString(),
@@ -445,11 +478,11 @@ Widget transactionWidget(BuildContext context, WidgetRef ref) {
         ),
       ),
       Card(
-        color: const Color.fromARGB(255, 249, 218, 213),
+        color: Colors.white,
         child: ListTile(
           title: const Text(
             'TRX BATAL',
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red),
           ),
           trailing: Text(
             cancelledTrx.toString(),
@@ -458,5 +491,22 @@ Widget transactionWidget(BuildContext context, WidgetRef ref) {
         ),
       ),
     ],
+  );
+}
+
+Widget chartWidget(BuildContext context, WidgetRef ref) {
+  final chart = ref.watch(salesChartProvider);
+  return chart.when(
+    data: (points) {
+      return SizedBox(
+        height: 250, // Berikan tinggi pasti untuk area Chart
+        child: SalesChartWidget(points: points),
+      );
+    },
+    loading: () => const SizedBox(
+      height: 200, // sesuaikan dengan perkiraan tinggi chart Anda
+      child: Center(child: CircularProgressIndicator()),
+    ),
+    error: (e, _) => Text(e.toString()),
   );
 }

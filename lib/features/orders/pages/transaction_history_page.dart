@@ -33,6 +33,17 @@ class TransactionHistoryPage extends ConsumerWidget {
   }
 }
 
+Color getIconColors(String method) => switch (method) {
+  'QRIS' => Colors.black,
+  'Cash' => Colors.green,
+  'Debit Card' => Colors.blue,
+  'E-Wallet' => Colors.deepOrangeAccent,
+  'Grab Food' => Colors.green,
+  'Go Food' => Colors.green,
+  'Shopee Food' => Colors.deepOrangeAccent,
+  _ => Colors.black,
+};
+
 class _FilterSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,8 +90,19 @@ class _TransactionList extends ConsumerWidget {
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(DateFormat('dd/MM/yyyy HH:mm').format(trx.createdAt)),
-                    Text(trx.orderType),
+                    Text(DateFormat('dd MMM yyyy HH:mm').format(trx.createdAt)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        Text('${trx.orderType} - '),
+                        Text(
+                          trx.paymentMethod,
+                          style: TextStyle(
+                            color: getIconColors(trx.paymentMethod),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
                 trailing: Column(
@@ -93,13 +115,17 @@ class _TransactionList extends ConsumerWidget {
                         symbol: 'Rp ',
                         decimalDigits: 0,
                       ).format(trx.grandTotal),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
                     ),
                     Text(
                       trx.status,
                       style: TextStyle(
-                        color: trx.status == 'PAID'
-                            ? Colors.green
-                            : Colors.orange,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 20,
+                        color: trx.status == 'PAID' ? Colors.green : Colors.red,
                       ),
                     ),
                   ],
@@ -125,12 +151,11 @@ class _TransactionList extends ConsumerWidget {
                     enableDrag: true,
                     isScrollControlled: true,
                     backgroundColor: Colors.transparent,
-                    builder: (BuildContext sheetContext) =>
-                        ConfirmationUpdateOrder(
-                          transactionData: trx,
-                          receiptData: receiptData,
-                          sheetContext: sheetContext,
-                        ),
+                    builder: (BuildContext sheetContext) => DetailReceipt(
+                      transactionData: trx,
+                      receiptData: receiptData,
+                      sheetContext: sheetContext,
+                    ),
                   );
                 },
               ),
@@ -287,12 +312,12 @@ Future<void> selectDateRange(BuildContext context, WidgetRef ref) async {
 }
 
 // ignore: must_be_immutable
-class ConfirmationUpdateOrder extends ConsumerWidget {
+class DetailReceipt extends ConsumerWidget {
   final ReceiptData receiptData;
   final BuildContext sheetContext;
   final OrderSummary transactionData;
 
-  const ConfirmationUpdateOrder({
+  const DetailReceipt({
     super.key,
     required this.transactionData,
     required this.receiptData,
@@ -318,6 +343,15 @@ class ConfirmationUpdateOrder extends ConsumerWidget {
       ),
       child: Column(
         children: [
+          Container(
+            width: 100,
+            height: 3,
+            decoration: BoxDecoration(
+              color: const Color.fromARGB(255, 159, 159, 159),
+              borderRadius: BorderRadius.circular(20),
+            ),
+          ),
+          const SizedBox(height: 20),
           _headerButton(context, ref),
           const SizedBox(height: 35),
           _title(),
@@ -401,7 +435,11 @@ class ConfirmationUpdateOrder extends ConsumerWidget {
 
         Text(
           transactionData.paymentMethod,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: getIconColors(transactionData.paymentMethod),
+          ),
         ),
       ],
     );
@@ -469,8 +507,10 @@ class ConfirmationUpdateOrder extends ConsumerWidget {
           barrierDismissible: false, // User must tap a button to close
           builder: (BuildContext context) {
             return AlertDialog(
+              backgroundColor: Colors.white,
               title: const Text('HAPUS DATA'),
               content: Container(
+                color: Colors.white,
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.of(context).size.height * 0.2,
                 ),
@@ -497,14 +537,10 @@ class ConfirmationUpdateOrder extends ConsumerWidget {
               ),
               actions: <Widget>[
                 TextButton(
-                  child: const Text('Cancel'),
-                  onPressed: () {
-                    // Dismisses dialog and returns false
-                    Navigator.of(context).pop(false);
-                  },
-                ),
-                TextButton(
-                  child: const Text('Confirm'),
+                  child: const Text(
+                    'HAPUS',
+                    style: TextStyle(color: Colors.white),
+                  ),
                   onPressed: () async {
                     HapticFeedback.heavyImpact();
                     await ref
@@ -525,6 +561,16 @@ class ConfirmationUpdateOrder extends ConsumerWidget {
                       ),
                     );
                     Navigator.pop(sheetContext);
+                  },
+                ),
+                TextButton(
+                  child: const Text(
+                    'CANCEL',
+                    style: TextStyle(color: Color(0xFFFF7A00)),
+                  ),
+                  onPressed: () {
+                    // Dismisses dialog and returns false
+                    Navigator.of(context).pop(false);
                   },
                 ),
               ],

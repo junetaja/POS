@@ -69,6 +69,7 @@ class OrderTypePage extends ConsumerWidget {
                       orderType.icon,
                       onTap: () async {
                         HapticFeedback.mediumImpact();
+                        ref.read(selectedNavProvider.notifier).state = 1;
                         ref.read(selectedCategoryProvider.notifier).state =
                             orderType.name;
                         // Update new order provider dengan tipe pesanan yang dipilih

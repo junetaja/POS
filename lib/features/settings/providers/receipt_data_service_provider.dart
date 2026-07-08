@@ -95,14 +95,25 @@ class ReceiptDataService {
     bytes += generator.hr();
 
     bytes += generator.row([
-      PosColumn(text: 'TOTAL', width: 6),
+      PosColumn(
+        text: 'TOTAL',
+        width: 6,
+        styles: PosStyles(height: PosTextSize.size3, bold: true),
+      ),
       PosColumn(
         text:
             'Rp ${NumberFormat.decimalPattern('id').format(receiptData.grandTotal)}',
         width: 6,
-        styles: const PosStyles(align: PosAlign.right, bold: true),
+        styles: const PosStyles(
+          align: PosAlign.right,
+          height: PosTextSize.size3,
+          bold: true,
+        ),
       ),
     ]);
+
+    bytes += generator.hr();
+
     bytes += generator.row([
       PosColumn(text: paymentMethod.toUpperCase(), width: 6),
       PosColumn(

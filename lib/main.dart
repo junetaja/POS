@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:pos/core/database/app_database.dart';
+import 'package:pos/core/database/providers/dashboard_provider.dart';
 import 'package:pos/core/database/providers/order_provider.dart';
 import 'package:pos/core/database/providers/payment_method_provider.dart';
 import 'package:pos/core/database/providers/payment_provider.dart';
@@ -22,10 +23,8 @@ import 'package:pos/features/orders/providers/new_order_provider.dart';
 import 'package:pos/features/orders/providers/table_provider.dart';
 import 'package:pos/features/products/models/product_prices_model.dart';
 import 'package:pos/features/purchases/pages/purchases_page.dart';
-import 'package:pos/features/settings/pages/profile_pages.dart';
-import 'package:pos/features/settings/pages/select_printer.dart';
+
 import 'package:pos/features/settings/pages/setting_page.dart';
-import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
@@ -117,7 +116,6 @@ class _MainPageState extends ConsumerState<MainPage> {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      ref.read(selectedNavProvider.notifier).state = 1;
       ref.invalidate(printerListProvider);
       await ref.read(printerProvider.notifier).autoReconnect();
     });
@@ -129,6 +127,7 @@ class _MainPageState extends ConsumerState<MainPage> {
     final cartItems = ref.watch(cartProvider);
     final productItem = ref.watch(productProvider);
     final appMenu = ref.watch(appMenuProvider);
+    final stats = ref.watch(statisticsProvider);
 
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width > 1200;
@@ -137,12 +136,20 @@ class _MainPageState extends ConsumerState<MainPage> {
     return Scaffold(
       bottomNavigationBar: !isDesktop || isTablet
           ? NavigationBar(
+              // labelBehavior: NavigationDestination(icon: icon, label: label),
               backgroundColor: const Color.fromARGB(255, 255, 255, 255),
               indicatorColor: const Color(0xFFFF7A00),
               selectedIndex: selectedNav,
               onDestinationSelected: (index) {
                 HapticFeedback.mediumImpact();
                 ref.read(selectedNavProvider.notifier).state = index;
+                ref.read(dashboardFilterProvider.notifier).state =
+                    DashboardFilter.weekly;
+
+                if (index == 0) {
+                  ref.read(dashboardFilterProvider.notifier).state =
+                      DashboardFilter.daily;
+                }
                 // if (index == 0) {
                 //   ref.read(appMenuProvider.notifier).update((menus) {
                 //     return menus.map((m) {
@@ -199,22 +206,39 @@ class _MainPageState extends ConsumerState<MainPage> {
                 NavigationDestination(
                   icon: Icon(Icons.home_rounded),
                   label: 'Home',
+                  selectedIcon: Icon(Icons.home_rounded, color: Colors.white),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.restaurant_menu_rounded),
                   label: 'POS',
+                  selectedIcon: Icon(
+                    Icons.restaurant_menu_rounded,
+                    color: Colors.white,
+                  ),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.inventory_2_rounded),
                   label: 'Stock',
+                  selectedIcon: Icon(
+                    Icons.inventory_2_rounded,
+                    color: Colors.white,
+                  ),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.bar_chart_rounded),
                   label: 'Reports',
+                  selectedIcon: Icon(
+                    Icons.bar_chart_rounded,
+                    color: Colors.white,
+                  ),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.settings_rounded),
                   label: 'Settings',
+                  selectedIcon: Icon(
+                    Icons.settings_rounded,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             )
@@ -385,6 +409,7 @@ class POSDashboardPage extends ConsumerWidget {
                     const HeaderSection(),
                     const SizedBox(height: 5),
                     CategorySection(catagories: catagories),
+                    SizedBox(height: 10),
                   ],
                 ),
                 Expanded(
@@ -397,7 +422,7 @@ class POSDashboardPage extends ConsumerWidget {
                 if (!isTablet && !isDesktop)
                   if (cartItems.isNotEmpty)
                     Expanded(
-                      flex: extendCurrentOrder ? 25 : 1,
+                      flex: extendCurrentOrder ? 120 : 0,
                       child: OrderPanelMobile(cartItems: cartItems),
                     ),
               ],
@@ -663,23 +688,24 @@ class ProductWithCategory extends ConsumerWidget {
     final isDesktop = size.width > 1200;
     final isTablet = size.width > 800 && size.width <= 1200;
     return GridView.builder(
-      padding: EdgeInsets.all(30),
+      padding: EdgeInsets.all(20),
       shrinkWrap: true,
       itemCount: products.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: isDesktop || isTablet ? 3 : 2,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.85,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 1,
       ),
       itemBuilder: (context, index) {
         final product = products[index];
-        return ProductCard(
+        return ProductCard2(
           name: product.product.name,
           price: product.sellingPrice.toDouble(),
           image: "product.image.toString()",
+          category: product.product.categoryId,
           onAdd: () {
-            HapticFeedback.mediumImpact();
+            HapticFeedback.heavyImpact();
             ref
                 .read(cartProvider.notifier)
                 .addItem(
@@ -860,6 +886,100 @@ class ProductCard extends StatelessWidget {
   }
 }
 
+class ProductCard2 extends StatelessWidget {
+  final VoidCallback onAdd;
+  final String name;
+  final double price;
+  final String image;
+  final int category;
+  const ProductCard2({
+    super.key,
+    required this.onAdd,
+    required this.name,
+    required this.price,
+    required this.image,
+    required this.category,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    IconData getIconMethod(int categoryId) => switch (categoryId) {
+      1 => Icons.soup_kitchen_rounded,
+      2 => Icons.fastfood_sharp,
+      3 => Icons.emoji_food_beverage,
+      4 => Icons.cookie,
+      _ => Icons.help_outline,
+    };
+
+    return Card(
+      elevation: 2,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {},
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Center(
+                  child: Icon(
+                    getIconMethod(category),
+                    size: 50,
+                    color: const Color.fromARGB(255, 255, 244, 231),
+                  ),
+                ),
+              ),
+
+              Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+
+              const SizedBox(height: 6),
+
+              Text(
+                "Rp ${NumberFormat.decimalPattern('id').format(price)}",
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFFFF7A00),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              SizedBox(
+                width: double.infinity,
+                height: 42,
+                child: ElevatedButton.icon(
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text("Tambah"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF7A00),
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class OrderPanelMobile extends ConsumerWidget {
   final List<CartItem> cartItems;
   const OrderPanelMobile({super.key, required this.cartItems});
@@ -871,7 +991,6 @@ class OrderPanelMobile extends ConsumerWidget {
     final extendCurrentOrder = ref.watch(expandCurrentOrder);
 
     // final _expandCurrentOrder = ref.watch(expandCurrentOrder);
-    // TODO: implement build
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(24),
@@ -887,65 +1006,122 @@ class OrderPanelMobile extends ConsumerWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  InkWell(
-                    onTap: () {
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.mediumImpact();
+                          ref.read(expandCurrentOrder.notifier).state =
+                              !extendCurrentOrder;
+                        },
+                        child: (Text(
+                          '${cartItems.fold(0, (sum, item) => sum + item.qty)} items -',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        )),
+                      ),
+
+                      InkWell(
+                        onTap: () {
+                          // Cari index meja berdasarkan TableNumber yang ada di newOrder
+                          var tableIndex = tableProviders.indexWhere(
+                            (table) => table.name == newOrder.tableNumber,
+                          );
+                          Navigator.pop(context);
+
+                          // Jika ditemukan, update status meja menjadi 'Available' dan reset tableNumber di newOrder
+                          ref
+                              .read(tableProvider.notifier)
+                              .updateTableStatus(tableIndex + 1, 'Available');
+                          ref.read(newOrderProvider.notifier).resetOrder();
+                        },
+
+                        child: Container(
+                          margin: EdgeInsets.only(left: 8),
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF7A00),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            newOrder.orderType,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Text(
+                      //   newOrder.tableNumber.isNotEmpty
+                      //       ? newOrder.tableNumber.toString()
+                      //       : newOrder.name,
+                      //   style: const TextStyle(color: Colors.white),
+                      // ),
+                      Text(
+                        'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price).round())}',
+                        style: const TextStyle(color: Color(0xFFFF7A00)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              InkWell(
+                onTap: () {
+                  // // Cari index meja berdasarkan TableNumber yang ada di newOrder
+                  // var tableIndex = tableProviders.indexWhere(
+                  //   (table) => table.name == newOrder.tableNumber,
+                  // );
+                  // Navigator.pop(context);
+
+                  // // Jika ditemukan, update status meja menjadi 'Available' dan reset tableNumber di newOrder
+                  // ref
+                  //     .read(tableProvider.notifier)
+                  //     .updateTableStatus(tableIndex + 1, 'Available');
+                  // ref.read(newOrderProvider.notifier).resetOrder();
+                },
+                child: SizedBox(
+                  height: 60,
+                  width: 60,
+                  child: IconButton.filled(
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        const Color(0xFFFF7A00),
+                      ),
+                    ),
+                    color: Colors.white,
+                    iconSize: 45,
+                    onPressed: () {
                       HapticFeedback.mediumImpact();
                       ref.read(expandCurrentOrder.notifier).state =
                           !extendCurrentOrder;
                     },
-                    child: (Text(
-                      'Detail Order - ${cartItems.fold(0, (sum, item) => sum + item.qty)}',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    )),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    newOrder.tableNumber.isNotEmpty
-                        ? newOrder.tableNumber.toString()
-                        : newOrder.name,
-                    style: const TextStyle(color: Colors.white54),
-                  ),
-                ],
-              ),
-              InkWell(
-                onTap: () {
-                  // Cari index meja berdasarkan TableNumber yang ada di newOrder
-                  var tableIndex = tableProviders.indexWhere(
-                    (table) => table.name == newOrder.tableNumber,
-                  );
-                  Navigator.pop(context);
 
-                  // Jika ditemukan, update status meja menjadi 'Available' dan reset tableNumber di newOrder
-                  ref
-                      .read(tableProvider.notifier)
-                      .updateTableStatus(tableIndex + 1, 'Available');
-                  ref.read(newOrderProvider.notifier).resetOrder();
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFF7A00),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    newOrder.orderType,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                    icon: Icon(
+                      extendCurrentOrder
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.navigate_next_rounded,
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+
           if (extendCurrentOrder)
             Expanded(
               child: ListView.separated(
@@ -1008,6 +1184,13 @@ class OrderPanelMobile extends ConsumerWidget {
                                     ref
                                         .read(cartProvider.notifier)
                                         .removeItem(item.name, item.basePrice);
+
+                                    if (ref.watch(cartProvider).isEmpty) {
+                                      ref
+                                              .read(expandCurrentOrder.notifier)
+                                              .state =
+                                          false;
+                                    }
                                   },
                                 ),
                                 const SizedBox(width: 10),
@@ -1036,12 +1219,12 @@ class OrderPanelMobile extends ConsumerWidget {
                 },
               ),
             ),
-          const SizedBox(height: 10),
-          SummaryRow(
-            title: 'Subtotal',
-            value:
-                'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0, (sum, item) => sum + item.price))}',
-          ),
+          // const SizedBox(height: 10),
+          // SummaryRow(
+          //   title: 'Subtotal',
+          //   value:
+          //       'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0, (sum, item) => sum + item.price))}',
+          // ),
           // with TAX
           // const SizedBox(height: 10),
           // SummaryRow(
@@ -1049,53 +1232,56 @@ class OrderPanelMobile extends ConsumerWidget {
           //   value:
           //       'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price * 10 / 100))}',
           // ),
-          const SizedBox(height: 10),
-          const Divider(color: Colors.white24),
-          const SizedBox(height: 10),
-          SummaryRow(
-            title: 'Total',
-            value:
-                // with TAX
-                // 'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price * 1.1).round())}',
-                'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price).round())}',
-            big: true,
-          ).animate().shimmer(duration: 900.ms),
-          const SizedBox(height: 5),
+          // const SizedBox(height: 10),
           !extendCurrentOrder
               ? const SizedBox(height: 1)
-              : SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF7A00),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                    onPressed: () {
-                      if (cartItems.isEmpty) return;
-                      ref.read(expandCurrentOrder.notifier).state = false;
-                      ref.watch(paymentMethodsProvider);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const PaymentSelectionPage(),
-                        ),
-                      );
-                    },
-                    child: const Text(
-                      'BAYAR',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
+              : _buttonNext(context, ref),
         ],
       )).animate().shimmer(duration: extendCurrentOrder ? 700.ms : 100.ms),
+    );
+  }
+
+  Widget _buttonNext(BuildContext context, WidgetRef ref) {
+    return Column(
+      children: [
+        const SizedBox(height: 15),
+        SummaryRow(
+          title: 'Total',
+          value:
+              // with TAX
+              // 'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price * 1.1).round())}',
+              'Rp ${NumberFormat.decimalPattern('id').format(cartItems.fold(0.0, (sum, item) => sum + item.price).round())}',
+          big: true,
+        ).animate().shimmer(duration: 900.ms),
+
+        const SizedBox(height: 15),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF7A00),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+            onPressed: () {
+              if (cartItems.isEmpty) return;
+              ref.read(expandCurrentOrder.notifier).state = false;
+              ref.watch(paymentMethodsProvider);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PaymentSelectionPage()),
+              );
+            },
+            child: const Text(
+              'BAYAR',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1355,15 +1541,88 @@ class SummaryRow extends StatelessWidget {
   }
 }
 
-class QRISPaymentSheet extends ConsumerWidget {
+class QRISPaymentSheet extends ConsumerStatefulWidget {
   final PaymentMethod paymentMethod;
   const QRISPaymentSheet({super.key, required this.paymentMethod});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<QRISPaymentSheet> createState() => QRISPaymentSheetState();
+}
+
+class QRISPaymentSheetState extends ConsumerState<QRISPaymentSheet> {
+  final scrollController = ScrollController();
+  bool hasScrolled = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    ref.listenManual<int>(cashPaymentProvider, (_, _) async {
+      await Future.delayed(const Duration(milliseconds: 500));
+      _checkAndScroll();
+    });
+
+    ref.listenManual<int>(calculateCashProvider, (_, _) async {
+      await Future.delayed(const Duration(milliseconds: 500));
+      _checkAndScroll();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final cartItems = ref.read(cartProvider);
+      final total = cartItems
+          .fold(0.0, (sum, item) => sum + item.price)
+          .round();
+      if (widget.paymentMethod.name == 'QRIS') {
+        ref.read(cashPaymentProvider.notifier).state = total;
+      }
+
+      if (!mounted || !scrollController.hasClients) return;
+
+      scrollController.animateTo(
+        scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 1600),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  void _checkAndScroll() {
+    final cartItems = ref.read(cartProvider);
+    final total = cartItems.fold(0.0, (sum, item) => sum + item.price).round();
+
+    final cash = ref.read(cashPaymentProvider);
+    final change = ref.read(calculateCashProvider);
+
+    if (cash >= total &&
+        change >= 0 &&
+        !hasScrolled &&
+        scrollController.hasClients) {
+      hasScrolled = true;
+
+      scrollController.animateTo(
+        scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOut,
+      );
+    }
+
+    if (cash <= total) {
+      hasScrolled = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final cartItems = ref.watch(cartProvider);
     final newOrder = ref.watch(newOrderProvider);
     final total = cartItems.fold(0.0, (sum, item) => sum + item.price).round();
+    final cash = ref.watch(cashPaymentProvider);
     final String generatedInvoice =
         'INV-${DateTime.now().millisecondsSinceEpoch}';
 
@@ -1372,308 +1631,452 @@ class QRISPaymentSheet extends ConsumerWidget {
       (previousValue, item) => previousValue + item.qty,
     );
 
+    Widget moneyButton(int value, bool highlight) {
+      final cartItems = ref.watch(cartProvider);
+      final total = cartItems
+          .fold(0.0, (sum, item) => sum + item.price)
+          .round();
+      return SizedBox(
+        width: 130,
+        height: 130,
+        child: ElevatedButton(
+          style: ButtonStyle(
+            backgroundColor: WidgetStatePropertyAll(
+              highlight ? const Color(0xFFFF7A00) : Colors.white,
+            ),
+          ),
+          onPressed: () {
+            HapticFeedback.heavyImpact();
+            ref.read(cashPaymentProvider.notifier).state += value;
+            ref.read(calculateCashProvider.notifier).state =
+                ref.read(cashPaymentProvider) - total;
+          },
+          child: Text(
+            NumberFormat.decimalPattern('id').format(value),
+            style: TextStyle(
+              overflow: TextOverflow.ellipsis,
+              color: highlight ? Colors.white : const Color(0xFFFF7A00),
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Container(
-      height: MediaQuery.of(context).size.height * 0.92,
+      height: MediaQuery.of(context).size.height * 0.95,
       padding: const EdgeInsets.all(24),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
       ),
-      child: Column(
-        children: [
-          Container(
-            width: 80,
-            height: 3,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: BorderRadius.circular(20),
+      child: SingleChildScrollView(
+        controller: scrollController,
+        child: Column(
+          children: [
+            Container(
+              width: 100,
+              height: 3,
+              decoration: BoxDecoration(
+                color: const Color.fromARGB(255, 159, 159, 159),
+                borderRadius: BorderRadius.circular(20),
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            paymentMethod.name,
-            style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          // const Text(
-          //   'Scan QR Code to complete payment',
-          //   style: TextStyle(color: Colors.grey, fontSize: 16),
-          // ),
-          const SizedBox(height: 10),
+            const SizedBox(height: 2),
+            Text(
+              widget.paymentMethod.name,
+              style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            // const Text(
+            //   'Scan QR Code to complete payment',
+            //   style: TextStyle(color: Colors.grey, fontSize: 16),
+            // ),
+            const SizedBox(height: 10),
 
-          // Container(
-          //       padding: const EdgeInsets.all(20),
-          //       decoration: BoxDecoration(
-          //         color: const Color.fromARGB(255, 215, 218, 222),
-          //         borderRadius: BorderRadius.circular(32),
-          //         boxShadow: [
-          //           BoxShadow(
-          //             color: Colors.black.withValues(alpha: 0.04),
-          //             blurRadius: 20,
-          //             offset: const Offset(0, 10),
-          //           ),
-          //         ],
-          //       ),
-          //       child: Column(
-          //         children: [
-          //           ClipRRect(
-          //             borderRadius: BorderRadius.circular(24),
-          //             child: Image.network(
-          //               'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=restaurant-pos-payment',
-          //               width: 260,
-          //               height: 260,
-          //               fit: BoxFit.cover,
-          //             ),
-          //           ),
-          //           const SizedBox(height: 20),
-          //           Container(
-          //             padding: const EdgeInsets.symmetric(
-          //               horizontal: 18,
-          //               vertical: 10,
-          //             ),
-          //             decoration: BoxDecoration(
-          //               color: const Color(0xFFFFF7ED),
-          //               borderRadius: BorderRadius.circular(18),
-          //             ),
-          //             child: const Row(
-          //               mainAxisSize: MainAxisSize.min,
-          //               children: [
-          //                 Icon(Icons.timer_outlined, color: Color(0xFFFF7A00)),
-          //                 SizedBox(width: 8),
-          //                 Text(
-          //                   'Expires in 14:59',
-          //                   style: TextStyle(
-          //                     color: Color(0xFFFF7A00),
-          //                     fontWeight: FontWeight.bold,
-          //                   ),
-          //                 ),
-          //               ],
-          //             ),
-          //           ),
-          //         ],
-          //       ),
-          //     )
-          //     .animate()
-          //     .fadeIn(duration: 500.ms)
-          //     .scale(begin: const Offset(0.92, 0.92)),
-          Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: Column(
-              children: [
-                const PaymentInfoRow(
-                  title: 'Merchant',
-                  value: 'Soto Mbah Poetri',
-                ),
-                const SizedBox(height: 14),
-                PaymentInfoRow(
-                  title: 'Transaction ID',
-                  value: generatedInvoice,
-                ),
-                const SizedBox(height: 12),
-                PaymentInfoRow(
-                  title: 'Payment Method',
-                  value: paymentMethod.name,
-                ),
-                const SizedBox(height: 8),
-                PaymentInfoRow(
-                  title: 'Total Items',
-                  value: totalQty.toString(),
-                ),
-                const Divider(color: Colors.white24),
-                const SizedBox(height: 20),
-                PaymentInfoRow(
-                  title: 'Total Payment',
-                  value:
-                      'Rp ${NumberFormat.decimalPattern('id').format(total)}',
-                  highlight: true,
-                ),
-              ],
-            ),
-          ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.1),
-
-          const SizedBox(height: 18),
-
-          Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  "Calculator",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFFFF7A00),
+            // Container(
+            //       padding: const EdgeInsets.all(20),
+            //       decoration: BoxDecoration(
+            //         color: const Color.fromARGB(255, 215, 218, 222),
+            //         borderRadius: BorderRadius.circular(32),
+            //         boxShadow: [
+            //           BoxShadow(
+            //             color: Colors.black.withValues(alpha: 0.04),
+            //             blurRadius: 20,
+            //             offset: const Offset(0, 10),
+            //           ),
+            //         ],
+            //       ),
+            //       child: Column(
+            //         children: [
+            //           ClipRRect(
+            //             borderRadius: BorderRadius.circular(24),
+            //             child: Image.network(
+            //               'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=restaurant-pos-payment',
+            //               width: 260,
+            //               height: 260,
+            //               fit: BoxFit.cover,
+            //             ),
+            //           ),
+            //           const SizedBox(height: 20),
+            //           Container(
+            //             padding: const EdgeInsets.symmetric(
+            //               horizontal: 18,
+            //               vertical: 10,
+            //             ),
+            //             decoration: BoxDecoration(
+            //               color: const Color(0xFFFFF7ED),
+            //               borderRadius: BorderRadius.circular(18),
+            //             ),
+            //             child: const Row(
+            //               mainAxisSize: MainAxisSize.min,
+            //               children: [
+            //                 Icon(Icons.timer_outlined, color: Color(0xFFFF7A00)),
+            //                 SizedBox(width: 8),
+            //                 Text(
+            //                   'Expires in 14:59',
+            //                   style: TextStyle(
+            //                     color: Color(0xFFFF7A00),
+            //                     fontWeight: FontWeight.bold,
+            //                   ),
+            //                 ),
+            //               ],
+            //             ),
+            //           ),
+            //         ],
+            //       ),
+            //     )
+            //     .animate()
+            //     .fadeIn(duration: 500.ms)
+            //     .scale(begin: const Offset(0.92, 0.92)),
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                children: [
+                  const PaymentInfoRow(
+                    title: 'Merchant',
+                    value: 'Soto Mbah Poetri',
                   ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  keyboardType: TextInputType.number,
-                  onChanged: (value) => {
-                    HapticFeedback.mediumImpact(),
-                    if (value.length < 2 || value.isEmpty)
-                      {ref.read(cashPaymentProvider.notifier).state = 0}
-                    else
-                      {
-                        ref.read(cashPaymentProvider.notifier).state =
-                            int.parse(value),
-                        ref.read(calculateCashProvider.notifier).state =
-                            (int.parse(value) - total),
-                      },
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Cash...',
-                    prefixIcon: const Icon(Icons.monetization_on_sharp),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      borderSide: BorderSide.none,
+                  const SizedBox(height: 14),
+                  PaymentInfoRow(
+                    title: 'Transaction ID',
+                    value: generatedInvoice,
+                  ),
+                  const SizedBox(height: 12),
+                  PaymentInfoRow(
+                    title: 'Payment Method',
+                    value: widget.paymentMethod.name,
+                  ),
+                  const SizedBox(height: 8),
+                  PaymentInfoRow(
+                    title: 'Total Items',
+                    value: totalQty.toString(),
+                  ),
+                  const Divider(color: Colors.white24),
+                  const SizedBox(height: 20),
+                  PaymentInfoRow(
+                    title: 'Total Payment',
+                    value:
+                        'Rp ${NumberFormat.decimalPattern('id').format(total)}',
+                    highlight: true,
+                  ),
+                ],
+              ),
+            ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.1),
+
+            const SizedBox(height: 18),
+
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    "KALKULATOR",
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                const Divider(color: Colors.white24),
 
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF7A00),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
+                  const SizedBox(height: 10),
+
+                  // TextField(
+                  //   keyboardType: TextInputType.number,
+                  //   onChanged: (value) => {
+                  //     HapticFeedback.mediumImpact(),
+                  //     if (value.length < 2 || value.isEmpty)
+                  //       {ref.read(cashPaymentProvider.notifier).state = 0}
+                  //     else
+                  //       {
+                  //         ref.read(cashPaymentProvider.notifier).state =
+                  //             int.parse(value),
+                  //         ref.read(calculateCashProvider.notifier).state =
+                  //             (int.parse(value) - total),
+                  //       },
+                  //   },
+                  //   decoration: InputDecoration(
+                  //     hintText: 'Cash...',
+                  //     prefixIcon: const Icon(Icons.monetization_on_sharp),
+                  //     filled: true,
+                  //     fillColor: Colors.white,
+                  //     border: OutlineInputBorder(
+                  //       borderRadius: BorderRadius.circular(20),
+                  //       borderSide: BorderSide.none,
+                  //     ),
+                  //   ),
+                  // ),
+                  const SizedBox(height: 8),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Cash',
+                        style: TextStyle(color: Colors.white70, fontSize: 18),
                       ),
-                    ),
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      ref.read(cashPaymentProvider.notifier).state = total;
-                      ref.read(calculateCashProvider.notifier).state =
-                          ref.read(cashPaymentProvider.notifier).state - total;
-                    },
-                    label: const Text(
-                      'UANG PAS',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ).animate().fadeIn(duration: 700.ms).slideY(begin: 0.15),
 
-                const SizedBox(height: 8),
-
-                PaymentInfoRow(
-                  title: 'Cash',
-                  value:
-                      'Rp ${NumberFormat.decimalPattern('id').format(ref.watch(cashPaymentProvider))}',
-                  highlight: true,
-                ),
-                const SizedBox(height: 20),
-                PaymentInfoRow(
-                  title: 'Kembalinya',
-                  value:
-                      'Rp ${NumberFormat.decimalPattern('id').format(ref.watch(cashPaymentProvider) == 0 ? 0 : ref.watch(calculateCashProvider))}',
-                  highlight: true,
-                ),
-              ],
-            ),
-          ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.1),
-
-          const Spacer(),
-
-          SizedBox(
-            width: double.infinity,
-            child:
-                ref.watch(calculateCashProvider) >= 0 &&
-                    ref.watch(cashPaymentProvider) >= total
-                ? ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF7A00),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                    onPressed: () async {
-                      HapticFeedback.mediumImpact();
-                      final tableNum = newOrder.name == 'Dine In'
-                          ? newOrder.tableNumber
-                          : 0;
-
-                      final tax = 10 / 100;
-
-                      final order = OrdersCompanion.insert(
-                        orderTypeId: newOrder.id,
-                        invoiceNo: generatedInvoice,
-                        grandTotal: total,
-                        status: 'PENDING',
-                        notes: Value(''),
-                        tableId: Value(int.parse(tableNum.toString())),
-                        subTotal: 0,
-                        tax: total * tax.toInt(),
-                        createdAt: DateTime.now(),
-                      );
-
-                      await ref
-                          .read(orderProvider.notifier)
-                          .makeOrder(
-                            order: order,
-                            items: cartItems,
-                            paymentMethod: paymentMethod.name,
-                            cash: ref.watch(cashPaymentProvider),
-                          );
-                      await ref
-                          .read(paymentProvider.notifier)
-                          .makePaymentNow(
-                            paymentMethodId: paymentMethod.id,
-                            amount: total,
-                            cash: ref.watch(cashPaymentProvider),
-                          );
-
-                      // Navigator.pop(context);
-                      cartItems.clear();
-                      // Reset expand order
-                      ref.read(expandCurrentOrder.notifier).state = false;
-                      ref.read(newOrderProvider.notifier).resetOrder();
-
-                      final printService = await ref
-                          .read(orderRepositoryProvider)
-                          .getReceiptData(ref.watch(currentOrderIdProvider));
-
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          // builder: (_) => const OrderTypePage(),
-                          builder: (_) => ReceiptPage(
-                            receiptData: printService,
-                            // cash: ref.watch(cashPaymentProvider),
+                      // PaymentInfoRow(
+                      //   title: 'Cash',
+                      //   value:
+                      //       'Rp ${NumberFormat.decimalPattern('id').format(ref.watch(cashPaymentProvider))}',
+                      //   highlight: true,
+                      // ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Rp ${NumberFormat.decimalPattern('id').format(ref.watch(cashPaymentProvider))}',
+                            style: TextStyle(
+                              color: const Color(0xFFFF7A00),
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                          // SelectPrinterPage(receiptData: printService),
+
+                          if (cash >= total)
+                            Row(
+                              children: [
+                                SizedBox(width: 5),
+                                GestureDetector(
+                                  child: Icon(
+                                    Icons.cancel_rounded,
+                                    size: 25,
+                                    color: Colors.white,
+                                  ),
+                                  onTap: () {
+                                    HapticFeedback.heavyImpact();
+                                    ref
+                                            .read(cashPaymentProvider.notifier)
+                                            .state =
+                                        0;
+                                    ref
+                                            .read(
+                                              calculateCashProvider.notifier,
+                                            )
+                                            .state =
+                                        0;
+                                  },
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+
+                      // SizedBox(
+                      //   width: 40,
+                      //   child: ElevatedButton.icon(
+                      //     icon: Icon(Icons.refresh),
+                      //     style: ElevatedButton.styleFrom(
+                      //       backgroundColor: cash > total
+                      //           ? Colors.white
+                      //           : const Color(0xFFFF7A00),
+                      //       foregroundColor: cash > total
+                      //           ? const Color(0xFFFF7A00)
+                      //           : Colors.white,
+                      //       padding: const EdgeInsets.symmetric(vertical: 14),
+                      //       shape: RoundedRectangleBorder(
+                      //         borderRadius: BorderRadius.circular(24),
+                      //       ),
+                      //     ),
+                      //     onPressed: () {
+                      //       HapticFeedback.mediumImpact();
+                      //       ref.read(cashPaymentProvider.notifier).state = 0;
+                      //       ref.read(calculateCashProvider.notifier).state = 0;
+                      //     },
+                      //     label: Text(
+                      //       '',
+                      //       style: const TextStyle(
+                      //         fontSize: 18,
+                      //         fontWeight: FontWeight.bold,
+                      //       ),
+                      //     ),
+                      //   ),
+                      // ).animate().fadeIn(duration: 700.ms).slideY(begin: 0.15),
+                    ],
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  PaymentInfoRow(
+                    title: 'Kembali',
+                    value:
+                        'Rp ${NumberFormat.decimalPattern('id').format(ref.watch(cashPaymentProvider) == 0 ? 0 : ref.watch(calculateCashProvider))}',
+                    highlight: false,
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: cash > total
+                            ? Colors.white
+                            : const Color(0xFFFF7A00),
+                        foregroundColor: cash > total
+                            ? const Color(0xFFFF7A00)
+                            : Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.check_circle_outline_rounded),
-                    label: const Text(
-                      'CETAK STRUK',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                      ),
+                      onPressed: () {
+                        HapticFeedback.heavyImpact();
+                        ref.read(cashPaymentProvider.notifier).state = total;
+                        ref.read(calculateCashProvider.notifier).state =
+                            ref.read(cashPaymentProvider.notifier).state -
+                            total;
+                      },
+                      label: Text(
+                        'UANG PAS',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                  )
-                : null,
-          ).animate().fadeIn(duration: 700.ms).slideY(begin: 0.15),
-        ],
+                  ).animate().fadeIn(duration: 700.ms).slideY(begin: 0.15),
+                  const SizedBox(height: 10),
+
+                  const Divider(color: Colors.white24),
+
+                  const SizedBox(height: 10),
+
+                  Wrap(
+                    spacing: 30,
+                    runSpacing: 5,
+                    children: [
+                      moneyButton(1000, false),
+                      moneyButton(5000, true),
+                      moneyButton(10000, true),
+                      moneyButton(20000, false),
+                      moneyButton(50000, false),
+                      moneyButton(100000, true),
+                    ],
+                  ),
+                ],
+              ),
+            ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.1),
+
+            // const Spacer(),
+            const SizedBox(height: 20),
+
+            SizedBox(
+              width: double.infinity,
+              child:
+                  ref.watch(calculateCashProvider) >= 0 &&
+                      ref.watch(cashPaymentProvider) >= total
+                  ? ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF7A00),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 30),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                      ),
+                      onPressed: () async {
+                        HapticFeedback.mediumImpact();
+                        final tableNum = newOrder.name == 'Dine In'
+                            ? newOrder.tableNumber
+                            : 0;
+
+                        final tax = 10 / 100;
+
+                        final order = OrdersCompanion.insert(
+                          orderTypeId: newOrder.id,
+                          invoiceNo: generatedInvoice,
+                          grandTotal: total,
+                          status: 'PENDING',
+                          notes: Value(''),
+                          tableId: Value(int.parse(tableNum.toString())),
+                          subTotal: 0,
+                          tax: total * tax.toInt(),
+                          createdAt: DateTime.now(),
+                        );
+
+                        await ref
+                            .read(orderProvider.notifier)
+                            .makeOrder(
+                              order: order,
+                              items: cartItems,
+                              paymentMethod: widget.paymentMethod.name,
+                              cash: ref.watch(cashPaymentProvider),
+                            );
+                        await ref
+                            .read(paymentProvider.notifier)
+                            .makePaymentNow(
+                              paymentMethodId: widget.paymentMethod.id,
+                              amount: total,
+                              cash: ref.watch(cashPaymentProvider),
+                            );
+
+                        // Navigator.pop(context);
+                        cartItems.clear();
+                        // Reset expand order
+                        ref.read(expandCurrentOrder.notifier).state = false;
+                        ref.read(newOrderProvider.notifier).resetOrder();
+
+                        final printService = await ref
+                            .read(orderRepositoryProvider)
+                            .getReceiptData(ref.watch(currentOrderIdProvider));
+
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            // builder: (_) => const OrderTypePage(),
+                            builder: (_) => ReceiptPage(
+                              receiptData: printService,
+                              // cash: ref.watch(cashPaymentProvider),
+                            ),
+                            // SelectPrinterPage(receiptData: printService),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.check_circle_outline_rounded),
+                      label: const Text(
+                        'CETAK STRUK',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    )
+                  : null,
+            ).animate().fadeIn(duration: 700.ms).slideY(begin: 0.15),
+          ],
+        ),
       ),
     );
   }
@@ -1774,14 +2177,25 @@ class PaymentSelectionPage extends ConsumerWidget {
       'Cash' => Icons.payments_rounded,
       'Debit Card' => Icons.credit_card_rounded,
       'E-Wallet' => Icons.account_balance_wallet_rounded,
-      'Grab Food' => Icons.delivery_dining_outlined,
-      'Go Food' => Icons.delivery_dining_outlined,
-      'Shopee Food' => Icons.delivery_dining_outlined,
+      'Grab Food' => Icons.delivery_dining_rounded,
+      'Go Food' => Icons.delivery_dining_rounded,
+      'Shopee Food' => Icons.delivery_dining_rounded,
       _ => Icons.help_outline,
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Select Payment')),
+      appBar: AppBar(
+        title: const Text('Select Payment'),
+        leading: IconButton(
+          onPressed: () {
+            ref.read(cashPaymentProvider.notifier).state = 0;
+            ref.read(calculateCashProvider.notifier).state = 0;
+            HapticFeedback.heavyImpact();
+            Navigator.pop(context);
+          },
+          icon: Icon(Icons.arrow_back),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(50),
         child: GridView.builder(
@@ -1798,7 +2212,7 @@ class PaymentSelectionPage extends ConsumerWidget {
             return InkWell(
               borderRadius: BorderRadius.circular(28),
               onTap: () {
-                HapticFeedback.mediumImpact();
+                HapticFeedback.heavyImpact();
                 ref.read(currentPaymentMethodProvider.notifier).state =
                     payment.name;
                 showModalBottomSheet(
@@ -1823,7 +2237,16 @@ class PaymentSelectionPage extends ConsumerWidget {
                     Icon(
                       getIconMethod(payment.name),
                       size: 54,
-                      color: const Color(0xFFFF7A00),
+                      color: payment.name == 'QRIS'
+                          ? Colors.black
+                          : payment.name == 'Cash'
+                          ? Colors.green
+                          : payment.name == 'E-Wallet' ||
+                                payment.name == "Shopee Food"
+                          ? Color(0xFFFF7A00)
+                          : payment.name == 'Debit Card'
+                          ? Colors.blue
+                          : Colors.green,
                     ),
                     const SizedBox(height: 18),
                     Text(
